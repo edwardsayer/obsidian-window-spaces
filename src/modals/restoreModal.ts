@@ -946,6 +946,10 @@ export class WindowLayoutsModal extends Modal {
 
     titleEl.createSpan({ text: layout.name });
 
+    if (layout.mode === "sticky") {
+      titleEl.createSpan({ cls: "flair", text: "Sticky" });
+    }
+
     if (layout.archived === true) {
       const archivedBadge = titleEl.createSpan({
         cls: "layout-archived-badge",
@@ -965,18 +969,24 @@ export class WindowLayoutsModal extends Modal {
     const noteEl = itemContentEl.createDiv("suggestion-note qsp-note");
     const pathEl = noteEl.createDiv("qsp-path");
 
-    const totalTabs = layout.metadata?.tabCount || layout.workspace?.leaves?.length || 0;
+    const totalTabs = layout.mode === "sticky"
+      ? (layout.sticky?.floats ?? []).reduce((sum, f) => sum + Math.max(1, f.filePaths?.length ?? (f.filePath ? 1 : 0)), 0)
+      : (layout.metadata?.tabCount || layout.workspace?.leaves?.length || 0);
     pathEl.createSpan({
       text: `${t("manageModal.tabCount")}: ${totalTabs}`,
       cls: "layout-files",
     });
 
-    const openWin = typeof this.plugin.manager?.getOpenWindowForLayout === "function"
-      ? this.plugin.manager.getOpenWindowForLayout(layout)
-      : null;
+    const openWin = layout.mode === "sticky"
+      ? null
+      : typeof this.plugin.manager?.getOpenWindowForLayout === "function"
+        ? this.plugin.manager.getOpenWindowForLayout(layout)
+        : null;
 
     // 同一輪渲染中，一個視窗只能屬於一個 Space；避免舊資料殘留導致多個項目同時亮起。
-    let isOpen = !!openWin;
+    let isOpen = layout.mode === "sticky"
+      ? this.plugin.stickySpace?.getActiveSpaceId() === layout.id
+      : !!openWin;
     if (openWin) {
       if (this.claimedOpenWindows.has(openWin)) {
         isOpen = false;
@@ -1036,6 +1046,10 @@ export class WindowLayoutsModal extends Modal {
   ): Promise<void> {
     try {
       this.closeHost();
+      if (layout.mode === "sticky") {
+        await this.plugin.stickySpace?.openSpace(layout.id);
+        return;
+      }
       await this.plugin.manager.restoreLayout(layout, {
         // forceNewWindow 只控制 restore 的目標是否新建；仍需傳入來源視窗，
         // 讓 manager 能保留該 popout 原本的 layout 名稱與狀態列。

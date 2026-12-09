@@ -8,11 +8,14 @@ import {
   SettingGroupLike,
 } from "../types";
 import { t, getI18n } from "../i18n";
+import { createDefaultStickyLayoutData } from "../sticky/stickyStore";
 import WindowSpacesPlugin from "../main";
 import {
   applyItemIcon,
+  classifyAvailableViews,
   enumerateAvailableViews,
   ensureViewIcon,
+  resolveActivityBarItemLabel,
   resolveViewIcon,
   resolveViewLabel,
   setIconWithCheck,
@@ -111,6 +114,7 @@ export class SaveLayoutModal extends Modal {
     let borderInsetOverride: number | undefined = this.layout.borderInset;
     let showFoldedCorner = this.getEffectiveFoldedCorner();
     let showFoldedCornerOverride: boolean | undefined = this.layout.showFoldedCorner;
+    let foldedCornerToggleComponent: ToggleComponent | null = null;
     const activityBarSettings = {
       left: this.createActivityBarDraft("left", isExistingSpace),
       right: this.createActivityBarDraft("right", isExistingSpace),
@@ -163,7 +167,9 @@ export class SaveLayoutModal extends Modal {
               currentColor,
               borderInsetOverride,
               showFoldedCornerOverride,
-              activityBarSettings
+              activityBarSettings,
+              stickyMode,
+              routeViewsOverride
             );
           }
         });
@@ -356,6 +362,7 @@ export class SaveLayoutModal extends Modal {
     this.createSettingIn(windowGroup, (setting) => {
       setting.setName(t("saveModal.foldedCorner")).setDesc(t("saveModal.foldedCornerDesc"));
       setting.addToggle((toggle) => {
+        foldedCornerToggleComponent = toggle;
         toggle.setValue(showFoldedCorner);
         toggle.onChange((value) => {
           showFoldedCorner = value;
@@ -368,6 +375,53 @@ export class SaveLayoutModal extends Modal {
     new Setting(contentEl).setName(t("saveModal.behaviorSection")).setHeading();
     const behaviorGroup = this.createGroup(contentEl) ?? contentEl;
     let archived = this.layout.archived ?? false;
+    const wasStickyInitially = this.layout.mode === "sticky";
+    let stickyMode = wasStickyInitially;
+    let stickyAutoEnabledAutoSave = false;
+    let stickyAutoDisabledFoldedCorner = false;
+    // 記錄自動變更前的值，同一次編輯中切回一般模式時還原。
+    let autoSaveBeforeSticky: boolean | undefined;
+    let foldedCornerBeforeSticky: boolean | undefined;
+    let routeViewsOverride: boolean | undefined = this.layout.routeViewsToPopouts;
+
+    this.createSettingIn(behaviorGroup, (setting) => {
+      setting.setName(t("saveModal.stickyModeToggle")).setDesc(t("saveModal.stickyModeToggleDesc"));
+      setting.addToggle((toggle) => {
+        toggle.setValue(stickyMode);
+        toggle.onChange((value) => {
+          stickyMode = value;
+          // 初次將一般 Window Space 切換為 Sticky Mode 時自動啟用 auto-save 並停用折角裝飾
+          if (value && !wasStickyInitially) {
+            if (!stickyAutoEnabledAutoSave && !autoSave) {
+              autoSaveBeforeSticky = autoSave;
+              autoSave = true;
+              stickyAutoEnabledAutoSave = true;
+              autoSaveToggleComponent?.setValue(true);
+            }
+            if (!stickyAutoDisabledFoldedCorner && showFoldedCorner) {
+              foldedCornerBeforeSticky = showFoldedCorner;
+              showFoldedCorner = false;
+              showFoldedCornerOverride = false;
+              stickyAutoDisabledFoldedCorner = true;
+              foldedCornerToggleComponent?.setValue(false);
+            }
+          } else if (!value && !wasStickyInitially) {
+            // 本次編輯自動做過的變更，切回一般模式時還原。
+            if (stickyAutoEnabledAutoSave && autoSaveBeforeSticky !== undefined) {
+              autoSave = autoSaveBeforeSticky;
+              stickyAutoEnabledAutoSave = false;
+              autoSaveToggleComponent?.setValue(autoSave);
+            }
+            if (stickyAutoDisabledFoldedCorner && foldedCornerBeforeSticky !== undefined) {
+              showFoldedCorner = foldedCornerBeforeSticky;
+              showFoldedCornerOverride = foldedCornerBeforeSticky;
+              stickyAutoDisabledFoldedCorner = false;
+              foldedCornerToggleComponent?.setValue(showFoldedCorner);
+            }
+          }
+        });
+      });
+    });
 
     this.createSettingIn(behaviorGroup, (setting) => {
       setting.setName(t("saveModal.autoSaveToggle"));
@@ -377,6 +431,28 @@ export class SaveLayoutModal extends Modal {
         toggle.onChange((value) => {
           autoSave = value;
         });
+      });
+    });
+
+    this.createSettingIn(behaviorGroup, (setting) => {
+      setting
+        .setName(t("saveModal.routeViewsOverride"))
+        .setDesc(t("saveModal.routeViewsOverrideDesc"));
+      setting.addDropdown((dropdown) => {
+        dropdown
+          .addOption("default", t("saveModal.routeViewsFollowDefault"))
+          .addOption("enable", t("saveModal.routeViewsEnable"))
+          .addOption("disable", t("saveModal.routeViewsDisable"))
+          .setValue(
+            routeViewsOverride === true
+              ? "enable"
+              : routeViewsOverride === false
+                ? "disable"
+                : "default",
+          )
+          .onChange((val) => {
+            routeViewsOverride = val === "enable" ? true : val === "disable" ? false : undefined;
+          });
       });
     });
 
@@ -447,7 +523,9 @@ export class SaveLayoutModal extends Modal {
         currentColor,
         borderInsetOverride,
         showFoldedCornerOverride,
-        activityBarSettings
+        activityBarSettings,
+        stickyMode,
+        routeViewsOverride
       );
     };
 
@@ -464,7 +542,9 @@ export class SaveLayoutModal extends Modal {
     color?: string,
     borderInset?: number,
     showFoldedCorner?: boolean,
-    activityBars?: { left: WindowSpaceActivityBarSettings; right: WindowSpaceActivityBarSettings }
+    activityBars?: { left: WindowSpaceActivityBarSettings; right: WindowSpaceActivityBarSettings },
+    stickyMode?: boolean,
+    routeViewsOverride?: boolean
   ): Promise<void> {
     const name = nameInput.value.trim();
     if (!name) {
@@ -475,6 +555,7 @@ export class SaveLayoutModal extends Modal {
 
     this.layout.name = name;
     this.layout.autoSave = autoSave;
+    this.layout.routeViewsToPopouts = routeViewsOverride;
     this.layout.includeGeometry = includeGeometry;
     this.layout.sections = selectedSections;
     this.layout.archived = archived;
@@ -483,6 +564,12 @@ export class SaveLayoutModal extends Modal {
     this.layout.borderInset = borderInset;
     this.layout.showFoldedCorner = showFoldedCorner;
     this.layout.activityBars = activityBars;
+    if (stickyMode !== undefined) {
+      this.layout.mode = stickyMode ? "sticky" : "normal";
+      if (stickyMode && !this.layout.sticky) {
+        this.layout.sticky = createDefaultStickyLayoutData();
+      }
+    }
     if (!includeGeometry) {
       this.layout.windowState.position = undefined;
     }
@@ -662,7 +749,7 @@ export class SaveLayoutModal extends Modal {
 
         let iconButton: { setIcon: (icon: string) => unknown } | null = null;
         const row = this.createSettingIn(activityGroup, (setting) => {
-          setting.setName(item.label || resolveViewLabel(this.app, item.viewType));
+          setting.setName(resolveActivityBarItemLabel(this.app, item));
         });
 
         row.settingEl.setAttr("data-window-spaces-activity-item", side);
@@ -735,10 +822,15 @@ export class SaveLayoutModal extends Modal {
       const availableTypes = sortViewTypesByLabel(this.app, Array.from(
         new Set([...available.left, ...available.right].map((item) => item.viewType))
       ));
-      availableTypes.forEach((viewType) => {
-        if (activeTypes.has(viewType)) return;
+      const groups = classifyAvailableViews(this.app, availableTypes);
+      groups.known.filter((type) => !activeTypes.has(type)).forEach((viewType) => {
         selectEl.createEl("option", { value: viewType, text: resolveViewLabel(this.app, viewType) });
       });
+      const unknown = groups.unknown.filter((type) => !activeTypes.has(type));
+      if (unknown.length) {
+        const group = selectEl.createEl("optgroup", { attr: { label: t("activityBar.otherViews") } });
+        unknown.forEach((viewType) => group.createEl("option", { value: viewType, text: resolveViewLabel(this.app, viewType) }));
+      }
     };
 
     renderItems();

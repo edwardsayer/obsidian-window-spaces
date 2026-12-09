@@ -20,8 +20,10 @@ import {
 import {
   applyItemIcon,
   applyViewIcon,
+  classifyAvailableViews,
   enumerateAvailableViews,
   ensureViewIcon,
+  getRegistryViewTypes,
   resolveViewIcon,
   resolveViewLabel,
   setIconWithCheck,
@@ -29,6 +31,13 @@ import {
 } from "./viewRegistry";
 import { canRemoveActivityBarItem } from "../settingsActivityBar";
 import { isSpaceEmoji, resolveSpaceIcon } from "../spaceVisuals";
+import {
+  computeFrameCornerRadiusPx,
+  detectOsCornerDip,
+  getDisplayScaleFactorForWindow,
+  getFrameBrowserWindow,
+  getHostPlatformInfo,
+} from "./displayMetrics";
 
 interface WindowBars {
   left: HTMLElement;
@@ -1073,15 +1082,22 @@ export class PopoutActivityBarManager {
     this.clearSidebarMarks(win);
     this.sidebarHintsByWindow.delete(win);
     this.engine.setSidebarSides(win, { left: false, right: false });
-    body?.style.removeProperty("--window-space-color");
-    body?.style.removeProperty("--window-space-border-inset");
-    body?.classList.remove("has-window-space-color");
-    body?.classList.remove("has-window-space-border");
-    body?.classList.remove("has-window-space-folded-corner");
-    body?.classList.remove("has-space-accents-tab");
-    body?.classList.remove("has-space-accents-splitter");
-    body?.classList.remove("has-space-accents-panel");
-    body?.classList.remove("has-space-accents-activity-bar");
+    const isStickyWin = Boolean(
+      body?.classList.contains("window-spaces-sticky-rail-panel-win") ||
+      body?.classList.contains("window-spaces-sticky-float-win"),
+    );
+    if (!isStickyWin) {
+      body?.style.removeProperty("--window-space-color");
+      body?.style.removeProperty("--window-space-border-inset");
+      body?.style.removeProperty("--window-space-detected-corner-radius");
+      body?.classList.remove("has-window-space-color");
+      body?.classList.remove("has-window-space-border");
+      body?.classList.remove("has-window-space-folded-corner");
+      body?.classList.remove("has-space-accents-tab");
+      body?.classList.remove("has-space-accents-splitter");
+      body?.classList.remove("has-space-accents-panel");
+      body?.classList.remove("has-space-accents-activity-bar");
+    }
   }
 
   /** 清理所有已注入的 Popout。 */
@@ -1110,6 +1126,11 @@ export class PopoutActivityBarManager {
     Array.from(this.injectedWindows).forEach((win) => {
       if (!live.includes(win) || !this.canInjectSidebars(win)) this.cleanupWindow(win);
     });
+
+    const stickySpace = (this.plugin as unknown as {
+      stickySpace?: { refreshActiveSpaceFromLayout?: () => Promise<void> | void };
+    }).stickySpace;
+    void stickySpace?.refreshActiveSpaceFromLayout?.();
   }
 
   /**
@@ -1161,15 +1182,12 @@ export class PopoutActivityBarManager {
     return null;
   }
 
-  private updateDragHandleIcon(bars: WindowBars, win: Window): void {
-    const drag = bars.left.querySelector<HTMLElement>(".window-spaces-activity-drag");
-    if (!drag) return;
-
-    drag.empty();
-    bars.spaceIdentity.empty();
-
-    const layout = this.getLayoutForWindow(win);
-    const icon = resolveSpaceIcon(layout?.icon, this.settings.defaultIcon);
+  /**
+   * 套用 Space 的 Theme Visualization（顏色、外框粗細、折角與各部位 accents）至目標 Popout 視窗。
+   * 一般 Window Space 與 Sticky Space（Rail / Side Panel / Float View）共用此套規則。
+   */
+  applySpaceThemeToWindow(win: Window, layout: WindowLayout | null): void {
+    if (!win || win.closed) return;
     const color = layout?.color?.trim();
     const hasCustomColor = Boolean(color);
     const rawBorderInset = typeof layout?.borderInset === "number" && Number.isFinite(layout.borderInset)
@@ -1179,35 +1197,48 @@ export class PopoutActivityBarManager {
     const showFoldedCorner = hasCustomColor && (layout?.showFoldedCorner ?? this.settings.defaultShowFoldedCorner !== false);
 
     const body = win.document?.body;
-    if (body) {
-      if (hasCustomColor) {
-        body.style.setProperty("--window-space-color", color ?? "");
-        body.classList.add("has-window-space-color");
-      } else {
-        body.style.removeProperty("--window-space-color");
-        body.classList.remove("has-window-space-color");
-      }
-      if (hasCustomColor && borderInset > 0) {
-        body.style.setProperty("--window-space-border-inset", `${borderInset}px`);
-      } else {
-        body.style.removeProperty("--window-space-border-inset");
-      }
-      body.classList.toggle("has-window-space-border", hasCustomColor && borderInset > 0);
-      body.classList.toggle("has-window-space-folded-corner", showFoldedCorner);
+    if (!body) return;
 
-      const accents = this.settings.popoutAccents ?? {
-        enabled: true,
-        splitter: true,
-        activityBar: true,
-      };
-      const accentsActive = hasCustomColor && accents.enabled !== false;
-      // tab 裝飾（soft tint / tab 分隔線 / container border）與 panel border 為常態 accent，
-      // 只需 enabled；splitter 與 activity bar 有各自獨立選項。
-      body.classList.toggle("has-space-accents-tab", accentsActive);
-      body.classList.toggle("has-space-accents-splitter", accentsActive && accents.splitter !== false);
-      body.classList.toggle("has-space-accents-panel", accentsActive);
-      body.classList.toggle("has-space-accents-activity-bar", accentsActive && accents.activityBar !== false);
+    if (hasCustomColor) {
+      body.style.setProperty("--window-space-color", color ?? "");
+      body.classList.add("has-window-space-color");
+    } else {
+      body.style.removeProperty("--window-space-color");
+      body.classList.remove("has-window-space-color");
     }
+    if (hasCustomColor && borderInset > 0) {
+      body.style.setProperty("--window-space-border-inset", `${borderInset}px`);
+    } else {
+      body.style.removeProperty("--window-space-border-inset");
+    }
+    body.classList.toggle("has-window-space-border", hasCustomColor && borderInset > 0);
+    body.classList.toggle("has-window-space-folded-corner", showFoldedCorner);
+
+    const accents = this.settings.popoutAccents ?? {
+      enabled: true,
+      splitter: true,
+      activityBar: true,
+    };
+    const accentsActive = hasCustomColor && accents.enabled !== false;
+    // tab 裝飾（soft tint / tab 分隔線 / container border）與 panel border 為常態 accent，
+    // 只需 enabled；splitter 與 activity bar 有各自獨立選項。
+    body.classList.toggle("has-space-accents-tab", accentsActive);
+    body.classList.toggle("has-space-accents-splitter", accentsActive && accents.splitter !== false);
+    body.classList.toggle("has-space-accents-panel", accentsActive);
+    body.classList.toggle("has-space-accents-activity-bar", accentsActive && accents.activityBar !== false);
+    this.refreshWindowFrameMetrics(win);
+  }
+
+  private updateDragHandleIcon(bars: WindowBars, win: Window): void {
+    const drag = bars.left.querySelector<HTMLElement>(".window-spaces-activity-drag");
+    if (!drag) return;
+
+    drag.empty();
+    bars.spaceIdentity.empty();
+
+    const layout = this.getLayoutForWindow(win);
+    const icon = resolveSpaceIcon(layout?.icon, this.settings.defaultIcon);
+    this.applySpaceThemeToWindow(win, layout);
 
     const isEmoji = isSpaceEmoji(icon);
     if (isEmoji) {
@@ -1219,6 +1250,73 @@ export class PopoutActivityBarManager {
       }
     }
     bars.spaceIdentity.setAttribute("aria-label", layout?.name || "Window Space");
+  }
+
+  /**
+   * 依 OS／外框模式／目前螢幕縮放比與視窗 DPR 更新 popout 圓角外框與最大化狀態；
+   * 螢幕熱插拔切換主螢幕時可帶 `nudgeBounds: true` 觸發 Win32/Electron 重繪。
+   */
+  refreshWindowFrameMetrics(win: Window, opts?: { nudgeBounds?: boolean }): void {
+    if (!win || win.closed) return;
+    const body = win.document?.body;
+    if (!body) return;
+
+    const bw = getFrameBrowserWindow(win);
+    if (bw) {
+      if (typeof bw.isMaximized === "function") {
+        body.classList.toggle("is-maximized", bw.isMaximized());
+      }
+      if (typeof bw.isFullScreen === "function") {
+        body.classList.toggle("is-fullscreen", bw.isFullScreen());
+      }
+    }
+
+    // INTERNAL API: Vault.getConfig - checks windowFrameStyle to align corner radius with native vs frameless chrome.
+    const frameStyle = (this.app?.vault as unknown as { getConfig?(k: string): unknown } | undefined)?.getConfig?.("windowFrameStyle");
+    const { platform, release } = getHostPlatformInfo();
+    const baseDip = detectOsCornerDip(platform, release, typeof frameStyle === "string" ? frameStyle : undefined);
+    const scaleFactor = getDisplayScaleFactorForWindow(win);
+    const radiusPx = computeFrameCornerRadiusPx(baseDip, scaleFactor, win.devicePixelRatio);
+    body.style.setProperty("--window-space-detected-corner-radius", `${radiusPx}px`);
+
+    if (
+      opts?.nudgeBounds &&
+      bw &&
+      !bw.isMaximized?.() &&
+      !bw.isFullScreen?.() &&
+      !bw.isMinimized?.()
+    ) {
+      try {
+        const b = bw.getBounds();
+        if (b && b.width > 50 && b.height > 50) {
+          bw.setBounds({ x: b.x, y: b.y, width: b.width + 1, height: b.height });
+          window.setTimeout(() => {
+            if (win.closed) return;
+            try {
+              bw.setBounds(b);
+            } catch {
+              // Ignore if window already closed.
+            }
+            this.refreshWindowFrameMetrics(win);
+          }, 60);
+        }
+      } catch {
+        // Ignore bounds nudge errors.
+      }
+    }
+  }
+
+  /** 在螢幕配置／縮放比變更時重整全部已注入 Popout 的外框圓角與狀態。 */
+  refreshAllWindowFrameMetrics(opts?: { nudgeBounds?: boolean }): void {
+    const targets = new Set<Window>([
+      ...Array.from(this.injectedWindows),
+      ...this.engine.getLivePopoutWindows(),
+    ]);
+    for (const win of targets) {
+      if (!win.closed && this.injectedWindows.has(win)) {
+        this.refreshWindowFrameMetrics(win, opts);
+      }
+    }
   }
 
   /** Restore-time lifecycle render guard: wait until saved hidden columns are applied. */
@@ -2271,6 +2369,75 @@ export class PopoutActivityBarManager {
    * 1. 顯示該側可使用的 view 及 icon，以 checkmark 標示是否啟用。
    * 2. 最底下附加橫線及 toggle activity bar, sidebar 按鈕（wording 及 icon 與 Space Setting 右鍵選單一致）。
    */
+  private async tryUnknownView(win: Window, side: PopoutSide, viewType: string): Promise<void> {
+    let leaf: WorkspaceLeaf | undefined;
+    try {
+      if (!getRegistryViewTypes(this.app).includes(viewType)) {
+        new Notice(t("activityBar.tryViewFailed"));
+        return;
+      }
+      const existingLeaves = new Set<WorkspaceLeaf>();
+      this.app.workspace.iterateAllLeaves((existing) => existingLeaves.add(existing));
+      const knownTotal = existingLeaves.size;
+      const candidate = await this.engine.ensureSideColumn(win, side);
+      // Sticky Space 的 rail 視窗共用主文件時，新 leaf 不一定立即出現在列舉中；
+      // 因此只有「同一個已知 leaf」且列舉總數未增加時才視為沿用既有頁籤。
+      // 真正的新 leaf 可安全試開，失敗時也只會移除這個暫時分頁。
+      let totalAfter = 0;
+      this.app.workspace.iterateAllLeaves(() => totalAfter++);
+      if (existingLeaves.has(candidate) && totalAfter <= knownTotal) {
+        new Notice(t("activityBar.tryViewFailed"));
+        return;
+      }
+      leaf = candidate;
+      await leaf.setViewState({ type: viewType, active: true, state: {} });
+      // INTERNAL API: WorkspaceLeaf.loadIfDeferred - 載入延遲 view 後再確認實際類型。
+      const deferredLeaf = leaf as WorkspaceLeaf & { isDeferred?: boolean; loadIfDeferred?: () => Promise<void> };
+      if (deferredLeaf.isDeferred) await deferredLeaf.loadIfDeferred?.();
+      if (leaf.getViewState()?.type !== viewType || leaf.view?.getViewType?.() !== viewType) {
+        leaf.detach();
+        new Notice(t("activityBar.tryViewFailed"));
+      } else if (this.engine.isColumnHidden(win, side)) {
+        this.engine.showColumn(win, side);
+        this.markColumnAutoHideBlocked(win, side, 3000);
+      }
+      this.updateActiveStates(win);
+    } catch (error) {
+      leaf?.detach();
+      console.warn("[Window Spaces] Could not try view", viewType, error);
+      new Notice(t("activityBar.tryViewFailed"));
+    }
+  }
+
+  private addUnknownViewsMenu(menu: Menu, win: Window, side: PopoutSide, types: string[], currentTypes: Set<string>, toggle: (viewType: string) => void): void {
+    if (!types.length) return;
+    let submenuAvailable = false;
+    menu.addItem((item) => {
+      item.setTitle(t("activityBar.otherViews")).setIcon("more-horizontal");
+      // INTERNAL API: MenuItem.setSubmenu - Obsidian 無公開子選單 API。
+      const submenu = (item as unknown as { setSubmenu?: () => Menu }).setSubmenu?.();
+      if (!submenu) return;
+      submenuAvailable = true;
+      types.forEach((viewType) => submenu.addItem((viewItem) => {
+        viewItem.setTitle(resolveViewLabel(this.app, viewType)).setIcon(resolveViewIcon(this.app, viewType)).setChecked(currentTypes.has(viewType));
+        // INTERNAL API: MenuItem.setSubmenu - 子選單提供試開與加入選項。
+        const actions = (viewItem as unknown as { setSubmenu?: () => Menu }).setSubmenu?.();
+        if (!actions) {
+          viewItem.onClick(() => toggle(viewType));
+          return;
+        }
+        actions.addItem((action) => action.setTitle(t("activityBar.tryView")).onClick(() => void this.tryUnknownView(win, side, viewType)));
+        actions.addItem((action) => action.setTitle(t(currentTypes.has(viewType) ? "activityBar.removeView" : "activityBar.addView")).onClick(() => toggle(viewType)));
+      }));
+    });
+    if (!submenuAvailable) {
+      types.forEach((viewType) => menu.addItem((item) => item
+        .setTitle(resolveViewLabel(this.app, viewType))
+        .setChecked(currentTypes.has(viewType))
+        .onClick(() => toggle(viewType))));
+    }
+  }
+
   showActivityBarContextMenu(win: Window, evt: MouseEvent, side: PopoutSide): void {
     const menu = new Menu();
 
@@ -2283,8 +2450,9 @@ export class PopoutActivityBarManager {
 
     const currentItems = this.getItemsForWindowSide(win, side);
     const currentTypes = new Set(currentItems.map((item) => item.viewType));
+    const groups = classifyAvailableViews(this.app, Array.from(new Set([...allTypes, ...currentTypes])));
 
-    allTypes.forEach((viewType) => {
+    groups.known.forEach((viewType) => {
       const isChecked = currentTypes.has(viewType);
       const label = resolveViewLabel(this.app, viewType);
       const configuredItem = currentItems.find((item) => item.viewType === viewType);
@@ -2309,11 +2477,194 @@ export class PopoutActivityBarManager {
       });
     });
 
+    this.addUnknownViewsMenu(menu, win, side, groups.unknown, currentTypes, (viewType) => {
+      void this.toggleViewForWindowSide(win, side, viewType);
+    });
+
     // 2. 最底下附加橫線
     menu.addSeparator();
 
     // 3. Toggle activity bar, sidebar 按鈕（與 Space Setting 右鍵選單 100% 一致）
     this.addSideVisibilityMenuItems(menu, win, side);
+
+    menu.showAtMouseEvent(evt);
+  }
+
+  /**
+   * Sticky Space Rail 右鍵選單：完全對齊 Window Space Activity Bar 右鍵選單，
+   * 直接讀寫該 Space 的 `activityBars[side]` 並即時通知 StickySpaceManager 同步。
+   */
+  showStickyRailContextMenu(
+    win: Window,
+    evt: MouseEvent,
+    side: PopoutSide,
+    layout: WindowLayout,
+    callbacks: {
+      isPanelOpen: () => boolean;
+      onTogglePanel: () => void;
+      onLayoutChanged: () => void;
+    },
+  ): void {
+    const menu = new Menu();
+    if (win.innerWidth < 260 || win.innerHeight < 260) {
+      menu.setUseNativeMenu?.(true);
+    }
+
+    const available = enumerateAvailableViews(this.app);
+    const allTypes = sortViewTypesByLabel(
+      this.app,
+      Array.from(new Set([...available.left, ...available.right].map((item) => item.viewType))),
+    );
+
+    const resolveSideShow = (s: PopoutSide): boolean =>
+      layout.activityBars?.[s]?.show ?? (this.settings.activityBarDefaults?.[s] !== false);
+    const resolveSideItems = (s: PopoutSide): ActivityBarItem[] =>
+      layout.activityBars?.[s]?.items && layout.activityBars[s].items.length > 0
+        ? layout.activityBars[s].items
+        : this.getItemsForSide(s);
+
+    const currentItems = resolveSideItems(side);
+    const currentTypes = new Set(currentItems.map((item) => item.viewType));
+
+    const toggleView = async (viewType: string) => {
+      if (!layout.activityBars) layout.activityBars = {};
+      if (!layout.activityBars[side]) {
+        layout.activityBars[side] = {
+          show: resolveSideShow(side),
+          items: this.getItemsForSide(side).map((item) => ({ ...item })),
+        };
+      }
+      if (!layout.activityBars[side].items) {
+        layout.activityBars[side].items = this.getItemsForSide(side).map((item) => ({ ...item }));
+      }
+      const items = layout.activityBars[side].items;
+      // 保存前快照：儲存失敗時還原，避免記憶體與磁碟不一致。
+      const snapshot = items.map((item) => ({ ...item }));
+      const existingIndex = items.findIndex((item) => item.viewType === viewType);
+      if (existingIndex >= 0) {
+        const availableItems = enumerateAvailableViews(this.app)[side];
+        if (!canRemoveActivityBarItem(items, availableItems)) {
+          new Notice(t("settings.keepOneActivityBarView"));
+          return;
+        }
+        items.splice(existingIndex, 1);
+      } else {
+        const newItem: ActivityBarItem = {
+          viewType,
+          side,
+          icon: undefined,
+          label: resolveViewLabel(this.app, viewType),
+        };
+        items.push(newItem);
+        void ensureViewIcon(this.app, viewType).then((icon) => {
+          if (icon) {
+            newItem.icon = icon;
+            void this.plugin.saveSettings?.();
+            callbacks.onLayoutChanged();
+          }
+        });
+      }
+      try {
+        await this.plugin.saveSettings?.();
+      } catch (error: unknown) {
+        layout.activityBars[side].items = snapshot;
+        console.warn("[Window Spaces] Failed to save Sticky Rail view change:", error);
+        new Notice(t("errors.failedToSave"));
+        return;
+      }
+      callbacks.onLayoutChanged();
+    };
+
+    const toggleBarVisibility = async (targetSide: PopoutSide) => {
+      const nextVisible = !resolveSideShow(targetSide);
+      const otherSide: PopoutSide = targetSide === "left" ? "right" : "left";
+      if (!nextVisible && !resolveSideShow(otherSide)) {
+        // 至少保留一側 Rail，避免 Sticky Space 失去所有入口
+        new Notice(t("activityBar.cannotHideLastPane"));
+        return;
+      }
+      if (!layout.activityBars) layout.activityBars = {};
+      const previousShow = layout.activityBars[targetSide]?.show;
+      if (!layout.activityBars[targetSide]) {
+        layout.activityBars[targetSide] = {
+          show: nextVisible,
+          items: this.getItemsForSide(targetSide).map((item) => ({ ...item })),
+        };
+      } else {
+        layout.activityBars[targetSide].show = nextVisible;
+      }
+      try {
+        await this.plugin.saveSettings?.();
+      } catch (error: unknown) {
+        layout.activityBars[targetSide].show = previousShow;
+        console.warn("[Window Spaces] Failed to save Sticky Rail bar visibility:", error);
+        new Notice(t("errors.failedToSave"));
+        return;
+      }
+      callbacks.onLayoutChanged();
+    };
+
+    const groups = classifyAvailableViews(this.app, Array.from(new Set([...allTypes, ...currentTypes])));
+    groups.known.forEach((viewType) => {
+      const isChecked = currentTypes.has(viewType);
+      const label = resolveViewLabel(this.app, viewType);
+      const configuredItem = currentItems.find((item) => item.viewType === viewType);
+      const icon = configuredItem?.icon || resolveViewIcon(this.app, viewType);
+
+      menu.addItem((item) => {
+        item
+          .setTitle(label)
+          .setIcon(icon)
+          .setChecked(isChecked)
+          .onClick(() => {
+            void toggleView(viewType);
+          });
+        if (!configuredItem?.icon) {
+          void ensureViewIcon(this.app, viewType).then((resolvedIcon) => {
+            if (resolvedIcon) item.setIcon(resolvedIcon);
+          });
+        }
+      });
+    });
+
+    this.addUnknownViewsMenu(menu, win, side, groups.unknown, currentTypes, (viewType) => void toggleView(viewType));
+    menu.addSeparator();
+
+    const isLeft = side === "left";
+    const barTitle = isLeft ? t("activityBar.leftActivityBar") : t("activityBar.rightActivityBar");
+    const otherSide: PopoutSide = isLeft ? "right" : "left";
+    const otherBarTitle = isLeft ? t("activityBar.rightActivityBar") : t("activityBar.leftActivityBar");
+    const sidebarTitle = isLeft ? t("activityBar.leftSidebar") : t("activityBar.rightSidebar");
+    const iconName = isLeft ? "panel-left" : "panel-right";
+    const otherIconName = isLeft ? "panel-right" : "panel-left";
+
+    menu.addItem((item) => {
+      item
+        .setTitle(barTitle)
+        .setIcon(iconName)
+        .setChecked(resolveSideShow(side))
+        .onClick(() => {
+          void toggleBarVisibility(side);
+        });
+    });
+    menu.addItem((item) => {
+      item
+        .setTitle(otherBarTitle)
+        .setIcon(otherIconName)
+        .setChecked(resolveSideShow(otherSide))
+        .onClick(() => {
+          void toggleBarVisibility(otherSide);
+        });
+    });
+    menu.addItem((item) => {
+      item
+        .setTitle(sidebarTitle)
+        .setIcon(iconName)
+        .setChecked(callbacks.isPanelOpen())
+        .onClick(() => {
+          callbacks.onTogglePanel();
+        });
+    });
 
     menu.showAtMouseEvent(evt);
   }
@@ -2357,7 +2708,7 @@ export class PopoutActivityBarManager {
       const newItem: ActivityBarItem = {
         viewType,
         side,
-        icon: resolveViewIcon(this.app, viewType),
+        icon: undefined,
         label: resolveViewLabel(this.app, viewType),
       };
       items.push(newItem);

@@ -22,6 +22,7 @@ import {
   enumerateAvailableViews,
   getDefaultActivityBarItems,
   getViewsFromHostSplit,
+  resolveActivityBarItemLabel,
   resolveViewIcon,
   resolveViewLabel,
   sortViewTypesByLabel,
@@ -1847,10 +1848,70 @@ describe("PopoutActivityBarManager toggle behavior", () => {
     expect(workspace.revealLeaf).not.toHaveBeenCalled();
   });
 
+  test("試開失敗時移除暫時 leaf，成功時保留", async () => {
+    initI18n({} as any);
+    const { manager, engine, win } = buildManager();
+    const app = (manager as any).app;
+    app.viewRegistry = { viewByType: { bases: () => ({}), "plugin-view": () => ({}) } };
+    const leaf = {
+      setViewState: vi.fn().mockResolvedValue(undefined),
+      getViewState: vi.fn().mockReturnValue({ type: "empty" }),
+      view: { getViewType: vi.fn().mockReturnValue("empty") },
+      detach: vi.fn(),
+    };
+    vi.spyOn(engine, "ensureSideColumn").mockResolvedValue(leaf as any);
+    vi.spyOn(engine, "isColumnHidden").mockReturnValue(false);
+    vi.spyOn(manager, "updateActiveStates").mockImplementation(() => {});
+    await (manager as any).tryUnknownView(win, "left", "bases");
+    expect(leaf.detach).toHaveBeenCalledTimes(1);
+    leaf.getViewState.mockReturnValue({ type: "plugin-view" });
+    leaf.view.getViewType.mockReturnValue("plugin-view");
+    await (manager as any).tryUnknownView(win, "left", "plugin-view");
+    expect(leaf.detach).toHaveBeenCalledTimes(1);
+    app.workspace.iterateAllLeaves = (callback: (existing: unknown) => void) => { callback({}); callback(leaf); };
+    await (manager as any).tryUnknownView(win, "left", "plugin-view");
+    // 同一個 leaf 且列舉數量未增加 → 視為既有頁籤，不覆寫也不 detach。
+    expect(leaf.setViewState).toHaveBeenCalledTimes(2);
+    expect(leaf.detach).toHaveBeenCalledTimes(1);
+  });
+
+  test("Sticky Rail 右鍵選單也使用相同的已知／未知分組", () => {
+    initI18n({} as any);
+    const { manager, win } = buildManager();
+    const app = (manager as any).app;
+    app.viewRegistry = { typeByExtension: { base: "bases" }, viewByType: { search: () => ({}), bases: () => ({}) } };
+    app.workspace.leftSplit = { children: [] };
+    app.workspace.rightSplit = { children: [] };
+    const titles: string[] = [];
+    const originalAddItem = Menu.prototype.addItem;
+    Menu.prototype.addItem = function (cb: any) {
+      const item: any = {
+        setTitle(value: string) { titles.push(value); return item; },
+        setIcon() { return item; }, setChecked() { return item; },
+        setDisabled() { return item; }, onClick() { return item; },
+      };
+      cb(item);
+      return this;
+    };
+    try {
+      (manager as any).showStickyRailContextMenu(win, { clientX: 1, clientY: 1 } as MouseEvent, "left", {
+        id: "s", name: "S", timestamp: 0, windowState: {} as any,
+        activityBars: { left: { show: true, items: [] }, right: { show: true, items: [] } },
+      } as any, { isPanelOpen: () => false, onTogglePanel: () => {}, onLayoutChanged: () => {} });
+      // Menu mock 沒有 setSubmenu，走扁平退化：未知項（Bases）仍需出現且經同一分組。
+      expect(titles).toContain("Other views");
+      expect(titles).toContain("Bases");
+    } finally {
+      Menu.prototype.addItem = originalAddItem;
+    }
+  });
+
   test("Activity Bar view menu updates a fallback icon after dynamic detection", async () => {
     initI18n({} as any);
     const { manager, win } = buildManager();
     const app = (manager as any).app;
+    app.workspace.leftSplit = { children: [{ getViewState: () => ({ type: "menu-community-view" }) }] };
+    app.workspace.rightSplit = { children: [] };
     app.viewRegistry = {
       getDisplayText: (type: string) => type === "menu-community-view" ? "Community view" : type,
       viewByType: {
@@ -2146,8 +2207,18 @@ describe("viewRegistry enumeration", () => {
   test("resolveViewLabel formats unknown viewType ID into Title Case", () => {
     const app = {} as any;
 
-    expect(resolveViewLabel(app, "folder-spaces-explorer")).toBe("Folder Spaces Explorer");
     expect(resolveViewLabel(app, "grid-view")).toBe("Grid View");
+  });
+
+  test("Folder Spaces uses its fixed view name even with an existing panel label", () => {
+    const app = { viewRegistry: { getDisplayText: () => "Showcase" } } as any;
+    expect(resolveViewLabel(app, "folder-spaces-explorer")).toBe("Folder Spaces");
+    expect(resolveActivityBarItemLabel(app, {
+      viewType: "folder-spaces-explorer", side: "left", label: "Showcase",
+    })).toBe("Folder Spaces");
+    expect(resolveActivityBarItemLabel(app, {
+      viewType: "other-view", side: "left", label: "Custom",
+    })).toBe("Custom");
   });
 
   test("sortViewTypesByLabel sorts by display name with a stable type tie-breaker", () => {
@@ -2535,6 +2606,17 @@ describe("2-column layout sidebar inference (legacy / non-standard spaces)", () 
     expect(testDoc.body.classList.contains("has-window-space-border")).toBe(true);
     expect(testDoc.body.classList.contains("has-window-space-folded-corner")).toBe(true);
     expect(bars.spaceIdentity.querySelector(".window-spaces-drag-emoji")?.textContent).toBe("🚀");
+
+    space.borderInset = 1;
+    manager.refreshWindowActivityBars(testWin);
+    expect(testDoc.body.style.getPropertyValue("--window-space-border-inset")).toBe("1px");
+    expect(testDoc.body.classList.contains("has-window-space-border")).toBe(true);
+
+    space.borderInset = 0;
+    manager.refreshWindowActivityBars(testWin);
+    expect(testDoc.body.style.getPropertyValue("--window-space-border-inset")).toBe("");
+    expect(testDoc.body.classList.contains("has-window-space-border")).toBe(false);
+    expect(testDoc.body.classList.contains("has-window-space-folded-corner")).toBe(true);
   });
 
   test("showVisibilityMenu renders full 4-item menu on space logo and 2-item menu on toggle button", async () => {

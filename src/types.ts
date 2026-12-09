@@ -9,9 +9,54 @@ export interface WorkspaceParent {
   containerEl?: HTMLElement;
 }
 
+export interface StickyFloatLayoutEntry {
+  id: string;
+  bounds: { x: number; y: number; width: number; height: number };
+  onTop: boolean;
+  simplify?: boolean;
+  opacity?: number;
+  skipTaskbar?: boolean;
+  collapseMode?: "none" | "shade" | "icon";
+  iconPos?: { x: number; y: number };
+  filePath?: string;
+  filePaths?: string[];
+}
+
+export interface StickyPanelSplitLeaf {
+  type: string;
+  state?: Record<string, unknown>;
+}
+
+export interface StickyPanelSplitGroup {
+  leaves: StickyPanelSplitLeaf[];
+  activeIndex?: number;
+}
+
+export interface StickyRailSideState {
+  offsetYRatio: number;
+  displayId: number | null;
+  autoHide: boolean;
+  panelPinned?: boolean;
+  panelOpen?: boolean;
+  activePanel?: string;
+  panelSplits?: StickyPanelSplitGroup[];
+  floatingId?: string;
+}
+
+export interface StickySpaceLayoutData {
+  active?: boolean;
+  panelWidth: number;
+  collapsedRatio: number;
+  rail: StickyRailSideState;
+  rightRail?: StickyRailSideState;
+  floats: StickyFloatLayoutEntry[];
+}
+
 export interface WindowLayout {
   id: string;
   name: string;
+  mode?: "normal" | "sticky";
+  sticky?: StickySpaceLayoutData;
   timestamp: number;
   createdAt?: number;
   updatedAt?: number;
@@ -19,6 +64,8 @@ export interface WindowLayout {
   workspace: WorkspaceState;
   metadata: LayoutMetadata;
   autoSave?: boolean;
+  /** Per-space override for "Route views to their popout windows". undefined = follow global default. */
+  routeViewsToPopouts?: boolean;
   includeGeometry?: boolean;
   sections?: string[];
   archived?: boolean;

@@ -119,6 +119,7 @@ export class WindowLayoutManager {
   public isRebuildingPopoutLayout = false;
   private renderAttemptedLeaves = new WeakSet<WorkspaceLeaf>();
   private deferredViewLoads = new WeakMap<WorkspaceLeaf, Promise<void>>();
+  private windowIdCache = new WeakMap<Window, string>();
 
   constructor(plugin: WindowSpacesPlugin) {
     this.plugin = plugin;
@@ -242,7 +243,7 @@ export class WindowLayoutManager {
       const layoutName = this.getLayoutNameForWindow(targetWin);
       if (!layoutName || targetWin.closed) return;
       const layout = (this.plugin.settings.spaces || []).find(
-        (space: WindowLayout) => space.name === layoutName
+        (space: WindowLayout) => space.mode !== "sticky" && space.name === layoutName
       );
       if (layout) identified.set(layoutName, { layout, targetWin });
     });
@@ -1034,6 +1035,7 @@ export class WindowLayoutManager {
         const owner = (this.plugin.settings.spaces || []).find(
           (space: WindowLayout) =>
             space &&
+            space.mode !== "sticky" &&
             space.name &&
             !claimedLayoutNames.has(space.name) &&
             space.windowInfo?.windowId === winId
@@ -1057,7 +1059,7 @@ export class WindowLayoutManager {
       if (unlabeledWindows.length === 0) return;
 
       const availableSpaces = (this.plugin.settings.spaces || []).filter(
-        (space: WindowLayout) => space && space.name && !claimedLayoutNames.has(space.name)
+        (space: WindowLayout) => space && space.mode !== "sticky" && space.name && !claimedLayoutNames.has(space.name)
       );
 
       if (availableSpaces.length === 0) return;
@@ -1986,6 +1988,8 @@ export class WindowLayoutManager {
       if (existing) {
         layout.id = existing.id;
         layout.autoSave = existing.autoSave;
+        layout.routeViewsToPopouts = existing.routeViewsToPopouts;
+        layout.includeGeometry = existing.includeGeometry;
         layout.icon = existing.icon;
         layout.color = existing.color;
         layout.borderInset = existing.borderInset;
@@ -1993,6 +1997,11 @@ export class WindowLayoutManager {
         layout.activityBars = existing.activityBars;
         layout.sections = existing.sections;
         layout.archived = existing.archived;
+        layout.mode = existing.mode;
+        layout.sticky = existing.sticky;
+        if (layout.sidebarWidths === undefined && existing.sidebarWidths !== undefined) {
+          layout.sidebarWidths = existing.sidebarWidths;
+        }
       }
 
       await this.saveLayout(layout, targetWin, {
@@ -2009,6 +2018,7 @@ export class WindowLayoutManager {
   }
 
   private autoSaveTimers = new Map<Window, number>();
+  private snapshotTimers = new Map<Window, number>();
   private lastValidSnapshots = new Map<Window, WindowLayout>();
 
   /**
@@ -2018,16 +2028,29 @@ export class WindowLayoutManager {
     this.layoutNames.forEach((layoutName, targetWin) => {
       const existing = this.plugin.settings.spaces.find((l: WindowLayout) => l.name === layoutName);
       if (existing && existing.autoSave === true) {
-        // 1. 視窗存活期間，嘗試備份當前合法的 Layout 快照
-        void this.captureCurrentLayout({ name: layoutName }, targetWin)
-          .then((snapshot) => {
-            if (snapshot.metadata?.fileCount > 0 || (snapshot.workspace?.leaves && snapshot.workspace.leaves.length > 0)) {
-              snapshot.autoSave = true;
-              snapshot.id = existing.id;
-              this.lastValidSnapshots.set(targetWin, snapshot);
-            }
-          })
-          .catch(() => {});
+        // 1. 視窗存活期間，延遲 150ms 備份當前合法的 Layout 快照（等 Obsidian layout tree 完成 split/tab 重組）
+        const captureSnapshot = () => {
+          if (targetWin.closed || !this.layoutNames.has(targetWin)) return;
+          void this.captureCurrentLayout({ name: layoutName }, targetWin)
+            .then((snapshot) => {
+              if (snapshot.metadata?.fileCount > 0 || (snapshot.workspace?.leaves && snapshot.workspace.leaves.length > 0)) {
+                snapshot.autoSave = true;
+                snapshot.id = existing.id;
+                this.lastValidSnapshots.set(targetWin, snapshot);
+              }
+            })
+            .catch(() => {});
+        };
+        captureSnapshot();
+        const prevSnapTimer = this.snapshotTimers.get(targetWin);
+        if (prevSnapTimer !== undefined) {
+          window.clearTimeout(prevSnapTimer);
+        }
+        const snapTimer = window.setTimeout(() => {
+          this.snapshotTimers.delete(targetWin);
+          captureSnapshot();
+        }, 150);
+        this.snapshotTimers.set(targetWin, snapTimer);
 
         // 2. 設置 5 秒 Debounce 定時器
         const existingTimer = this.autoSaveTimers.get(targetWin);
@@ -2048,13 +2071,20 @@ export class WindowLayoutManager {
   /**
    * 實時自動保存指定的 Popout 視窗佈局 (包含 0 檔案清空防呆保護)
    */
-  async autoSaveWindowLayout(targetWin: Window): Promise<void> {
+  async autoSaveWindowLayout(
+    targetWin: Window,
+    preResolved?: { layoutName?: string; fallbackSnapshot?: WindowLayout | null }
+  ): Promise<void> {
     if (this.isWindowDisabled(targetWin)) return;
-    const layoutName = this.layoutNames.get(targetWin);
+    const layoutName = preResolved?.layoutName ?? this.layoutNames.get(targetWin);
     if (!layoutName) return;
 
     const existing = this.plugin.settings.spaces.find((l: WindowLayout) => l.name === layoutName);
     if (!existing || !existing.autoSave) return;
+
+    const fallbackSnapshot = preResolved?.fallbackSnapshot !== undefined
+      ? preResolved.fallbackSnapshot
+      : (this.lastValidSnapshots.get(targetWin) || null);
 
     try {
       let captured: WindowLayout | null = null;
@@ -2064,14 +2094,6 @@ export class WindowLayoutManager {
         const liveCaptured = await this.captureCurrentLayout({ name: layoutName }, targetWin);
         if (liveCaptured.metadata?.fileCount > 0 || (liveCaptured.workspace?.leaves && liveCaptured.workspace.leaves.length > 0)) {
           captured = liveCaptured;
-          captured.autoSave = true;
-          captured.id = existing.id;
-          captured.includeGeometry = existing.includeGeometry;
-          captured.icon = existing.icon;
-          captured.color = existing.color;
-          captured.borderInset = existing.borderInset;
-          captured.showFoldedCorner = existing.showFoldedCorner;
-          captured.activityBars = existing.activityBars;
           this.lastValidSnapshots.set(targetWin, captured);
         }
       } catch {
@@ -2080,7 +2102,7 @@ export class WindowLayoutManager {
 
       // 2. 防呆門檻：若現場 capture 為空/失敗（例如視窗正被關閉），退回使用關閉前最後一次合法的快照
       if (!captured) {
-        captured = this.lastValidSnapshots.get(targetWin) || null;
+        captured = fallbackSnapshot;
       }
 
       // 3. 嚴格防呆門檻：若依然為空，或者快照中的檔案數為 0，且原本既有佈局含有檔案，堅決拒絕覆寫！
@@ -2089,12 +2111,30 @@ export class WindowLayoutManager {
         return;
       }
 
+      // 4. 保留既有 Space 設定欄位（不論來自 live capture 或 fallback snapshot）
+      captured.autoSave = true;
+      captured.id = existing.id;
+      captured.routeViewsToPopouts = existing.routeViewsToPopouts;
+      captured.includeGeometry = existing.includeGeometry;
+      captured.icon = existing.icon;
+      captured.color = existing.color;
+      captured.borderInset = existing.borderInset;
+      captured.showFoldedCorner = existing.showFoldedCorner;
+      captured.activityBars = existing.activityBars;
+      captured.sections = existing.sections;
+      captured.archived = existing.archived;
+      captured.mode = existing.mode;
+      captured.sticky = existing.sticky;
+      if (captured.sidebarWidths === undefined && existing.sidebarWidths !== undefined) {
+        captured.sidebarWidths = existing.sidebarWidths;
+      }
+
       const now = Date.now();
       captured.createdAt = existing.createdAt || existing.timestamp || now;
       captured.updatedAt = now;
       captured.timestamp = now;
 
-      // 4. 安全靜默覆寫更新設定檔
+      // 5. 安全靜默覆寫更新設定檔
       const index = this.plugin.settings.spaces.findIndex((l: WindowLayout) => l.id === existing.id);
       if (index !== -1) {
         this.plugin.settings.spaces[index] = captured;
@@ -2109,15 +2149,24 @@ export class WindowLayoutManager {
   }
 
   private removeLayoutLabel(targetWin: Window): void {
-    // 1. 若有待發動的 5 秒 Debounce 定時器，將其清除
+    // 1. 若有待發動的 Debounce 定時器，將其清除
     const timer = this.autoSaveTimers.get(targetWin);
     if (timer !== undefined) {
       window.clearTimeout(timer);
       this.autoSaveTimers.delete(targetWin);
     }
+    const snapTimer = this.snapshotTimers.get(targetWin);
+    if (snapTimer !== undefined) {
+      window.clearTimeout(snapTimer);
+      this.snapshotTimers.delete(targetWin);
+    }
 
-    // 2. 視窗關閉時發動最終安全自動存檔
-    void this.autoSaveWindowLayout(targetWin);
+    // 2. 在刪除 Map 綁定前先取出 layoutName 與最後有效快照，避免 async autoSaveWindowLayout await 後讀不到 fallback
+    const layoutName = this.layoutNames.get(targetWin);
+    const fallbackSnapshot = this.lastValidSnapshots.get(targetWin) || null;
+    if (layoutName) {
+      void this.autoSaveWindowLayout(targetWin, { layoutName, fallbackSnapshot });
+    }
 
     // 3. 釋放快照與綁定
     this.lastValidSnapshots.delete(targetWin);
@@ -2134,6 +2183,12 @@ export class WindowLayoutManager {
       body.classList.contains("is-popout-window") ||
       body.classList.contains("mod-popout")
     );
+  }
+
+  cacheWindowId(win: Window | null | undefined, id: string | null | undefined): void {
+    if (win && id) {
+      this.windowIdCache.set(win, id);
+    }
   }
 
   /**
@@ -2156,8 +2211,10 @@ export class WindowLayoutManager {
         if (match && typeof match.id === "string" && match.id) return match.id;
       }
     } catch {
-      // 非標準 runtime：忽略，回退全 undefined。
+      // 非標準 runtime：忽略，回退快取與 bounds。
     }
+    const cached = this.windowIdCache.get(targetWin);
+    if (cached) return cached;
     try {
       const floating = (this.app.workspace as unknown as {
         getLayout?: () => { floating?: { children?: { id?: string; x?: number; y?: number; width?: number; height?: number }[] } };
@@ -2219,12 +2276,22 @@ export class WindowLayoutManager {
    * 不再以「檔案／leaf 組合內容比對」作為 active 徽章依據；內容比對只能
    * 作為找不到 ID 時的舊資料回退，避免新開的同檔 popout 讓多個 Space 同時亮起。
    */
+  private isStickyManagedWindow(win: Window | null | undefined): boolean {
+    if (!win || win.closed) return false;
+    if (this.plugin.stickySpace?.isStickyWindow(win)) return true;
+    const doc = win.document;
+    if (typeof doc?.getElementById === "function" && doc.getElementById("window-spaces-sticky-style")) {
+      return true;
+    }
+    return false;
+  }
+
   getOpenWindowForLayout(layout: WindowLayout): Window | null {
     if (!layout) return null;
 
     // 1. 穩定 window id 直接對應（最強且跨重啟保留，使用者要求的唯一權威鍵）。
     const byWindowId = this.findWindowByWindowId(layout.windowInfo?.windowId);
-    if (byWindowId && this.isPopoutDocument(byWindowId.document)) {
+    if (byWindowId && this.isPopoutDocument(byWindowId.document) && !this.isStickyManagedWindow(byWindowId)) {
       return byWindowId;
     }
 
@@ -2234,7 +2301,7 @@ export class WindowLayoutManager {
     if (typeof workspace.iterateAllLeaves === "function") {
       workspace.iterateAllLeaves((leaf: WorkspaceLeaf) => {
         const win = this.getWindowForLeaf(leaf);
-        if (win && !win.closed && this.isPopoutDocument(win.document)) {
+        if (win && !win.closed && this.isPopoutDocument(win.document) && !this.isStickyManagedWindow(win)) {
           liveWindows.add(win);
         }
       });
@@ -2245,10 +2312,10 @@ export class WindowLayoutManager {
     }
 
     // 3. 舊資料回退（無 windowId 且未帶標籤的歷史 Space）：保留原本內容比對，
-    // 但嚴格要求「該視窗本身沒有任何已指派名稱」才允許，避免已具名的
-    // 其他 Space 視窗被內容巧合誤認。
+    // 但嚴格要求「該視窗本身沒有任何已指派名稱」且非 Sticky Space 視窗才允許，
+    // 避免已具名的其他 Space 或 Sticky Rail/Float 被內容巧合誤認。
     const mappedWin = this.layoutWindows.get(layout);
-    if (mappedWin && !mappedWin.closed && this.isPopoutDocument(mappedWin.document)) {
+    if (mappedWin && !mappedWin.closed && this.isPopoutDocument(mappedWin.document) && !this.isStickyManagedWindow(mappedWin)) {
       if (this.getLeavesForWindow(mappedWin).length > 0 && !this.getLayoutNameForWindow(mappedWin)) {
         return mappedWin;
       }
@@ -4760,7 +4827,8 @@ export class WindowLayoutManager {
         !targetWindow ||
         targetWindow === excludedWindow ||
         claimedWindows.has(targetWindow) ||
-        !this.isPopoutDocument(targetWindow.document)
+        !this.isPopoutDocument(targetWindow.document) ||
+        this.isStickyManagedWindow(targetWindow)
       ) return;
 
       const extLeaf = leaf as unknown as ExtendedWorkspaceLeaf;

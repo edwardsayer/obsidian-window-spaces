@@ -28,13 +28,15 @@ import {
   isPopoutWindow,
   PopoutLayoutEngine,
 } from "./shared/popoutLayout";
-import { acquirePopoutLayoutEngine, releasePopoutLayoutEngine, PopoutLayoutEngineWithWindow } from "./shared/popoutLayoutRegistry";
+import { acquirePopoutLayoutEngine, isPopoutRegistryOpeningWindow, releasePopoutLayoutEngine, PopoutLayoutEngineWithWindow } from "./shared/popoutLayoutRegistry";
 import {
   SHARED_API_VERSION,
   SHARED_COMPATIBLE_FROM_VERSION,
   SHARED_IMPLEMENTATION_REVISION,
 } from "./shared/sharedVersion";
 import { PopoutActivityBarManager } from "./popout/activityBar";
+import { subscribeDisplayChanges } from "./popout/displayMetrics";
+import { StickySpaceManager } from "./sticky/stickySpace";
 import { WorkspaceInterceptor } from "./popout/workspaceInterceptor";
 import {
   getDefaultActivityBarItems,
@@ -89,6 +91,9 @@ export default class WindowSpacesPlugin extends Plugin {
   popoutLayout: PopoutLayoutEngineWithWindow;
   activityBars: PopoutActivityBarManager;
   workspaceInterceptor: WorkspaceInterceptor;
+  stickySpace?: StickySpaceManager;
+  private displayChangesCleanup: (() => void) | null = null;
+  private startupReconcileDone = false;
 
   /** 本外掛專屬 Space 啟動的開窗意圖（由 manager.openNewPopoutWindow 設定）。 */
   private dedicatedSpacePopoutPending = false;
@@ -127,13 +132,22 @@ export default class WindowSpacesPlugin extends Plugin {
     this.activityBars = new PopoutActivityBarManager(this, this.popoutLayout);
     this.workspaceInterceptor = new WorkspaceInterceptor(this.app, this.popoutLayout);
     this.workspaceInterceptor.enabled = this.settings.workspaceInterceptorEnabled !== false;
-    // 僅對已注入 Activity Bar 且非 Obsidian UI 視窗（如設定 popout）攔截
+    this.workspaceInterceptor.isEnabledCallback = () =>
+      this.settings.workspaceInterceptorEnabled !== false ||
+      this.settings.spaces.some((s) => s.routeViewsToPopouts === true);
+    // 僅對已注入 Activity Bar、非 Obsidian UI 視窗（如設定 popout）且該 Space 允許路由的視窗攔截
     this.workspaceInterceptor.isManagedWindow = (win) => {
       if (this.isWindowDisabled(win)) return false;
       if (!this.activityBars.isInjected(win)) return false;
       if (win.document?.body?.querySelector(".modal-container")) return false;
+      const layout = this.activityBars.getLayoutForWindow(win);
+      const effectiveRoute = layout?.routeViewsToPopouts !== undefined
+        ? layout.routeViewsToPopouts
+        : (this.settings.workspaceInterceptorEnabled !== false);
+      if (!effectiveRoute) return false;
       return true;
     };
+    this.workspaceInterceptor.isExcludedWindow = (win) => this.isWindowDisabled(win);
     this.workspaceInterceptor.install();
 
     // 註冊可固定在側欄或主工作區分頁的 Window Layouts view
@@ -142,6 +156,52 @@ export default class WindowSpacesPlugin extends Plugin {
       (leaf) => new WindowLayoutsView(leaf, this)
     );
     prewarmViewIcons(this.app);
+
+    this.stickySpace = new StickySpaceManager(this.app, {
+      getSpaces: () => this.settings.spaces,
+      getDefaultRailItems: (side = "left") => this.settings.activityBars?.[side] ?? [],
+      getDefaultActivityBarVisible: (side) => this.settings.activityBarDefaults?.[side] !== false,
+      isGlobalRouteViewsEnabled: () => this.settings.workspaceInterceptorEnabled !== false,
+      applySpaceTheme: (win, layout) => this.activityBars?.applySpaceThemeToWindow(win, layout),
+      showRailContextMenu: (win, evt, side, layout) => {
+        this.activityBars?.showStickyRailContextMenu(win, evt, side, layout, {
+          isPanelOpen: () => Boolean(this.stickySpace?.isSidePanelOpen(side)),
+          onTogglePanel: () => this.stickySpace?.toggleSidePanel(side),
+          onLayoutChanged: () => void this.stickySpace?.refreshActiveSpaceFromLayout(),
+        });
+      },
+      saveSpaces: async () => this.saveSettings(),
+      loadLegacyPluginData: async () => (await this.loadData()) as Record<string, unknown> | null,
+      clearLegacyStickyData: async () => {
+        const raw = ((await this.loadData()) as Record<string, unknown> | null) ?? {};
+        if ("sticky" in raw) {
+          delete raw.sticky;
+          await this.saveData(raw);
+        }
+      },
+      getWindowId: (win) => this.manager?.getWindowId(win) ?? null,
+      isRestoringLayout: () => Boolean(this.manager?.isRestoringLayout),
+      isOpeningRegistryPopout: () => isPopoutRegistryOpeningWindow(),
+      generateId: () => this.manager?.generateId() ?? `sticky-${Date.now().toString(36)}`,
+      onSpaceStateChanged: () => WindowLayoutsModal.renderAllInstances(),
+      onStickyWindowClaimed: (win) => {
+        this.activityBars?.cleanupWindow(win);
+        this.manager?.unregisterPopoutWindow(win);
+      },
+    });
+    this.app.workspace.onLayoutReady(() => {
+      void (async () => {
+        await this.stickySpace?.initialize();
+        this.startupReconcileDone = true;
+        await this.manager?.reconcileOpenSpacesOnStartup();
+      })();
+    });
+    this.registerDomEvent(window, "beforeunload", () => {
+      this.stickySpace?.prepareAppQuit();
+    });
+    this.registerEvent(this.app.workspace.on("quit", () => {
+      this.stickySpace?.prepareAppQuit();
+    }));
 
     // 註冊命令
     this.registerCommands();
@@ -154,17 +214,17 @@ export default class WindowSpacesPlugin extends Plugin {
 
     // 設置事件監聽
     this.setupEventListeners();
+    this.displayChangesCleanup = subscribeDisplayChanges(() => {
+      this.activityBars?.refreshAllWindowFrameMetrics({ nudgeBounds: true });
+      this.stickySpace?.handleDisplayMetricsChanged();
+    });
 
     // 為既有 Popout 注入 Activity Bar
     this.activityBars.refreshAll();
 
     // Native Obsidian restores retained Popout windows before the plugin can
-    // initialize its bookkeeping. After layout-ready, identify those windows
-    // only; their native layout is already authoritative and must not be
-    // rebuilt or reconciled by Window Spaces.
-    this.app.workspace.onLayoutReady(() => {
-      void this.manager.reconcileOpenSpacesOnStartup();
-    });
+    // initialize its bookkeeping. Reconcile runs right after stickySpace.initialize()
+    // in the unified onLayoutReady handler above so Sticky windows are claimed first.
 
     // 添加狀態欄指示器（可選）
     if (this.settings.showStatusBarIndicator === true) {
@@ -178,11 +238,16 @@ export default class WindowSpacesPlugin extends Plugin {
 
     this.manager?.clearLayoutLabels();
 
+    // 先解除 Sticky Space router（還原對 ws.getLeaf 的包裝），再卸載 shared workspaceInterceptor
+    this.stickySpace?.onunload();
+
     // 清理 Activity Bar 與 API 攔截器
     this.workspaceInterceptor?.uninstall();
     this.activityBars?.cleanupAll();
 
-    // 清理自動保存
+    // 清理自動保存與螢幕變更監聽
+    this.displayChangesCleanup?.();
+    this.displayChangesCleanup = null;
     if (this.autoSaveCleanup) {
       this.autoSaveCleanup();
     }
@@ -350,6 +415,12 @@ export default class WindowSpacesPlugin extends Plugin {
       icon: "panel-right",
       callback: () => this.toggleActivityBarVisibility("right"),
     });
+    this.addCommand({
+      id: "toggle-sticky-space",
+      name: t("commands.toggleStickySpace"),
+      icon: "panel-left",
+      callback: () => void this.stickySpace?.toggle(),
+    });
   }
 
   private toggleActivityBarVisibility(side: "left" | "right"): void {
@@ -388,6 +459,7 @@ export default class WindowSpacesPlugin extends Plugin {
             await this.manager.saveLayout(savedLayout, targetWindow, {
               refreshLivePresentation: true,
             });
+            await this.stickySpace?.refreshActiveSpaceFromLayout();
           } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
             new Notice(`${t("errors.failedToSave")}: ${message}`);
@@ -596,6 +668,7 @@ export default class WindowSpacesPlugin extends Plugin {
   }
 
   isWindowDisabled(win: Window): boolean {
+    if (this.stickySpace?.isStickyWindow(win)) return true;
     return isWindowDisabledByPolicy(win, this.settings, this.app, this.isExplicitSpaceWindow(win));
   }
 
@@ -665,7 +738,15 @@ export default class WindowSpacesPlugin extends Plugin {
   private setupEventListeners() {
     // 監聽視窗開關
     this.registerEvent(
-      this.app.workspace.on("window-open", (_workspaceWindow, popoutWindow) => {
+      this.app.workspace.on("window-open", (workspaceWindow, popoutWindow) => {
+        // INTERNAL API: WorkspaceWindow.id - reads persisted floatingId synchronously before floatingSplit populates.
+        const floatingId = (workspaceWindow as { id?: string } | null)?.id ?? null;
+        if (floatingId) {
+          this.manager?.cacheWindowId(popoutWindow, floatingId);
+        }
+        if (this.stickySpace?.handleWindowOpen(popoutWindow, floatingId)) {
+          return;
+        }
         const policy = this.getWindowPolicy(popoutWindow);
         if (policy === "disabled") {
           this.activityBars?.cleanupWindow(popoutWindow);
@@ -700,7 +781,7 @@ export default class WindowSpacesPlugin extends Plugin {
     // 監聽 Workspace 分頁與佈局變化（用於特定 Layout 的 5 秒 Debounced 自動儲存）
     this.registerEvent(
       this.app.workspace.on("layout-change", () => {
-        if (this.manager?.isRestoringLayout) return;
+        if (!this.startupReconcileDone || this.manager?.isRestoringLayout) return;
         this.checkAndCleanupUrlPopouts();
         this.manager.matchUnlabeledPopoutWindows();
         this.manager.checkAndDebouncedAutoSaveAll();
