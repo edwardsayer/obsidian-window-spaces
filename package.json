@@ -21,7 +21,7 @@
 		"probe": "node ../tools/probe.mjs",
 		"extract-asar": "node ../tools/extract-asar.mjs",
 		"new-log": "node ../.agents/skills/obsidian-session-log/scripts/new-log.mjs",
-		"orca-send": "node ../.agents/skills/orca-collaboration/scripts/orca-send.mjs"
+		"orca-send": "node \"%USERPROFILE%/.agents/skills/orca-collaboration/scripts/orca-send.mjs\""
 	},
 	"keywords": [
 		"obsidian",
