@@ -22,7 +22,9 @@ export class WorkspaceInterceptor {
   private installed = false;
 
   enabled = true;
+  isEnabledCallback: (() => boolean) | null = null;
   isManagedWindow: ((win: Window) => boolean) | null = null;
+  isExcludedWindow: ((win: Window) => boolean) | null = null;
 
   constructor(app: App, engine?: PopoutLayoutEngine) {
     this.app = app;
@@ -42,8 +44,9 @@ export class WorkspaceInterceptor {
     acquireWorkspaceInterceptor(this.app, {
       id: "window-spaces",
       engine: this.engine,
-      isEnabled: () => this.enabled,
+      isEnabled: () => (this.isEnabledCallback ? this.isEnabledCallback() : this.enabled),
       isManagedWindow: (win) => this.isManagedWindow?.(win) ?? true,
+      isExcludedWindow: (win) => this.isExcludedWindow?.(win) ?? false,
     });
     this.installed = true;
   }
