@@ -777,6 +777,7 @@ button.mod-destructive.mod-destructive:hover,
 
 .window-layouts-modal .suggestion-aux.qsp-aux.layout-actions {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
@@ -1457,24 +1458,29 @@ body.is-popout-window.window-spaces-has-left-activity:not(.window-spaces-left-ac
   -webkit-app-region: drag !important;
 }
 
-/* The Popout accent belongs to the whole window outer edge. Keep it as a
-   bottom layer for the frame, but the folded corner must stay above the
-   Space identity (z 102) so it stays visible even when the left Activity Bar
-   is hidden and identity becomes an opaque drag-region. */
+/* 折角必須蓋過 Space identity（z 102），包含左 Activity Bar 隱藏時的拖曳區。 */
 body.is-popout-window.has-window-space-folded-corner::before {
+  --window-space-folded-corner-size: 18px;
   content: "";
   position: fixed;
   inset: 0 auto auto 0;
-  width: 18px;
-  height: 18px;
-  /* Above the colored Activity Bar background and the Space identity (102). */
+  width: var(--window-space-folded-corner-size);
+  height: var(--window-space-folded-corner-size);
   z-index: 103;
   background: linear-gradient(
     to bottom right,
     var(--window-space-color) 50%,
     transparent 50.5%
-  );
+  ) top left / var(--window-space-folded-corner-size) var(--window-space-folded-corner-size) no-repeat;
   pointer-events: none;
+}
+
+/* 有框時讓折角和外框使用同一個視口裁切盒，但不放大三角形。 */
+body.is-popout-window.has-window-space-border.has-window-space-folded-corner::before {
+  inset: 0;
+  width: auto;
+  height: auto;
+  border-radius: var(--window-space-frame-radius);
 }
 
 .workspace-tab-header-container.window-spaces-space-identity-tab-header {
@@ -1482,39 +1488,27 @@ body.is-popout-window.has-window-space-folded-corner::before {
 }
 
 
-/* Popout 視窗 4 邊全方向自訂主題顏色邊框 (使用 fixed ::after 頂層覆蓋，動態適應各 OS/主題之視窗圓角) */
+/* 折角與外框共用外輪廓；最大化、全螢幕時維持直角。 */
+body.is-popout-window.has-window-space-border {
+  --window-space-frame-radius: var(--window-space-corner-radius, var(--window-space-detected-corner-radius, var(--radius-m, 8px)));
+}
+
+body.is-popout-window.has-window-space-border:is(.is-maximized, .is-fullscreen) {
+  --window-space-frame-radius: 0px;
+}
+
+/* 由客戶區邊緣往內填色，蓋住分隔線端點。原生外框可能遮住細線，
+   不替使用者移動外緣或增加設定的厚度。 */
 body.is-popout-window.has-window-space-border::after {
   content: "";
   position: fixed;
   inset: 0 !important;
   box-sizing: border-box !important;
-  border: var(--window-space-border-inset, var(--border-width, 1px)) solid var(--window-space-color) !important;
+  border: 0 !important;
   pointer-events: none !important;
   z-index: 999999 !important;
-  /* 視窗本身由 OS（Windows 11 DWM 等）套用圓角，預設繼承 Obsidian 原生視窗/選單圓角 --radius-m (8px)，支援自訂覆寫 */
-  border-radius: var(--window-space-corner-radius, var(--radius-m, 8px)) !important;
-  box-shadow: none !important;
-}
-
-/* Windows 11/10 DWM Frameless 外框補償：
-   1. 僅在 Windows 無邊框且一般（非最大化、非全螢幕）狀態下生效，避免污染 macOS / Linux。
-   2. Windows DWM 於視窗外緣繪製 1 個物理像素的系統焦點外框，且 Chromium 視口右/下因次像素捨入產生裁切。
-   3. 透過 Obsidian 原生 --border-width 與 --zoom-factor 進行動態除法計算：
-      左/上內縮 1 個邊框單位、右/下內縮 2 個邊框單位，並除以 --zoom-factor 確保使用者調整視圖縮放時物理位移不變。 */
-body.mod-windows.is-frameless.is-popout-window:not(.is-maximized, .is-fullscreen).has-window-space-border::after {
-  top: calc(var(--border-width, 1px) / var(--zoom-factor, 1)) !important;
-  left: calc(var(--border-width, 1px) / var(--zoom-factor, 1)) !important;
-  right: calc(calc(var(--border-width, 1px) * 2) / var(--zoom-factor, 1)) !important;
-  bottom: calc(calc(var(--border-width, 1px) * 2) / var(--zoom-factor, 1)) !important;
-}
-
-/* 當視窗最大化或全螢幕時：
-   Windows 系統會將 sizing frame 移至工作區外並停用 DWM 外框，客戶區完全對齊螢幕。
-   四邊必須完整還原貼齊邊界（inset: 0），並取消圓角，避免露底或產生不對稱內縮空隙。 */
-body.is-popout-window.is-maximized.has-window-space-border::after,
-body.is-popout-window.is-fullscreen.has-window-space-border::after {
-  inset: 0 !important;
-  border-radius: 0 !important;
+  border-radius: var(--window-space-frame-radius) !important;
+  box-shadow: inset 0 0 0 var(--window-space-border-inset, var(--border-width, 1px)) var(--window-space-color) !important;
 }
 
 body.is-popout-window.has-window-space-border .window-spaces-activity-left {
