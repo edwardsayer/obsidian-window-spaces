@@ -90,6 +90,7 @@ export const KNOWN_PLUGIN_VIEW_ICONS: Record<string, string> = {
 
 /** 常見視圖的顯示標籤對照表。 */
 export const KNOWN_PLUGIN_VIEW_LABELS: Record<string, string> = {
+  "folder-spaces-explorer": "Folder Spaces",
   "outgoing-link": "Outgoing links",
   "recent-files": "Recent files",
   "notebook-navigator": "Notebook Navigator",
@@ -490,6 +491,9 @@ export function formatViewTypeId(viewType: string): string {
 
 /** Resolve labels from registry, known defaults, or an open view before formatting the ID. */
 export function resolveViewLabel(app: App, viewType: string): string {
+  // Folder Spaces 的實例名稱是資料夾名稱，view 清單需使用固定的類型名稱。
+  if (viewType === "folder-spaces-explorer") return KNOWN_PLUGIN_VIEW_LABELS[viewType];
+
   // 1. 優先取 view 自己在 viewRegistry 註冊的 display text
   try {
     const registry = getViewRegistry(app);
@@ -514,6 +518,47 @@ export function resolveViewLabel(app: App, viewType: string): string {
 
   // Fallback：純粹將 ID 的 '-' 替換為空格，單詞首字母大寫
   return formatViewTypeId(viewType);
+}
+
+/** 設定清單保留一般自訂名稱，但 Folder Spaces 一律顯示 view 類型名稱。 */
+export function resolveActivityBarItemLabel(app: App, item: ActivityBarItem): string {
+  return item.viewType === "folder-spaces-explorer"
+    ? resolveViewLabel(app, item.viewType)
+    : item.label || resolveViewLabel(app, item.viewType);
+}
+
+/** 依現有側欄實例、已知面板及副檔名映射區分一般與待確認的 view。 */
+/** 主視窗側欄 view type 的短期快取：右鍵與設定頁會頻繁呼叫，避免每次都走訪 DOM。 */
+const SIDEBAR_TYPES_TTL_MS = 500;
+// 以 app 物件為鍵，避免不同 app（或測試情境）之間互相汙染。
+const sidebarTypesCache = new WeakMap<App, { at: number; types: Set<string> }>();
+
+function getHostSidebarViewTypes(app: App): Set<string> {
+  const now = Date.now();
+  const cached = sidebarTypesCache.get(app);
+  if (cached && now - cached.at < SIDEBAR_TYPES_TTL_MS) {
+    return cached.types;
+  }
+  const types = new Set([
+    ...getViewsFromHostSplit(app, "left"),
+    ...getViewsFromHostSplit(app, "right"),
+  ].map((item) => item.viewType));
+  sidebarTypesCache.set(app, { at: now, types });
+  return types;
+}
+
+export function classifyAvailableViews(app: App, types: string[]): { known: string[]; unknown: string[] } {
+  const registry = getViewRegistry(app) as ExtendedViewRegistry & { typeByExtension?: Record<string, string> };
+  const fileTypes = new Set(Object.values(registry.typeByExtension ?? {}));
+  const sidebarTypes = getHostSidebarViewTypes(app);
+  const known: string[] = [];
+  const unknown: string[] = [];
+  for (const type of sortViewTypesByLabel(app, types)) {
+    if (!fileTypes.has(type) && (BUILTIN_SIDEBAR_VIEWS.some((item) => item.viewType === type) ||
+      isNonFileViewType(type) || sidebarTypes.has(type))) known.push(type);
+    else unknown.push(type);
+  }
+  return { known, unknown };
 }
 
 /** 依 view 的顯示名稱排序，名稱相同時以 view type 作穩定排序。 */

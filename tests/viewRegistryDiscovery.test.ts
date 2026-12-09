@@ -1,8 +1,20 @@
 import type { App } from "obsidian";
 import { describe, expect, test, vi } from "vitest";
-import { enumerateAvailableViews, resolveViewLabel } from "../src/popout/viewRegistry";
+import { classifyAvailableViews, enumerateAvailableViews, resolveViewLabel } from "../src/popout/viewRegistry";
 
 describe("community view discovery", () => {
+  test("分類檔案類型、已在側欄的面板與未知 view", () => {
+    const app = {
+      viewRegistry: { typeByExtension: { base: "bases" } },
+      workspace: {
+        leftSplit: { children: [{ getViewState: () => ({ type: "community-panel" }) }] },
+        rightSplit: { children: [] },
+      },
+    } as unknown as App;
+    const groups = classifyAvailableViews(app, ["bases", "community-panel", "unknown-view", "search"]);
+    expect(groups.known).toEqual(expect.arrayContaining(["community-panel", "search"]));
+    expect(groups.unknown).toEqual(expect.arrayContaining(["bases", "unknown-view"]));
+  });
   test.each([["mk-path-view", "Navigator"], ["custom-panel", "Custom panel"]])(
     "discovers the open %s view and its display name without constructing another instance",
     (type, label) => {

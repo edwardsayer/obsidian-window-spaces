@@ -35,6 +35,7 @@ export interface TranslationStrings {
     openLayoutsPanelRight: string;
     toggleLeftActivityBar: string;
     toggleRightActivityBar: string;
+    toggleStickySpace: string;
     toggleCurrentPaneGroup: string;
   };
 
@@ -67,6 +68,13 @@ export interface TranslationStrings {
     clearColor: string;
     saveSuccess: string;
     autoSaveToggle: string;
+    routeViewsOverride: string;
+    routeViewsOverrideDesc: string;
+    routeViewsFollowDefault: string;
+    routeViewsEnable: string;
+    routeViewsDisable: string;
+    stickyModeToggle: string;
+    stickyModeToggleDesc: string;
     borderInset: string;
     borderInsetDesc: string;
     foldedCorner: string;
@@ -251,6 +259,11 @@ export interface TranslationStrings {
 
   // Activity Bar
   activityBar: {
+    otherViews: string;
+    tryView: string;
+    addView: string;
+    removeView: string;
+    tryViewFailed: string;
     toggleColumn: string;
     toggleGroup: string;
     cannotHideLastPane: string;
@@ -261,6 +274,41 @@ export interface TranslationStrings {
     rightActivityBar: string;
     rightSidebar: string;
     cannotDeleteLastSidebarTab: string;
+  };
+
+  // Sticky Space
+  sticky: {
+    dragRailHint: string;
+    fileExplorerHint: string;
+    searchHint: string;
+    outlineHint: string;
+    backlinksHint: string;
+    autoHideOffHint: string;
+    autoHideOnHint: string;
+    quickOpenHint: string;
+    quickOpenPlaceholder: string;
+    newNoteHint: string;
+    hideFloatsHint: string;
+    showFloatsHint: string;
+    closeSpaceHint: string;
+    pinPanelHint: string;
+    unpinPanelHint: string;
+    collapsePanelHint: string;
+    alwaysOnTopHint: string;
+    closeFloatHint: string;
+    chromeSettingsHint: string;
+    simplifyContentLabel: string;
+    skipTaskbarLabel: string;
+    opacityLabel: string;
+    collapseToTitlebarLabel: string;
+    minimizeToIconLabel: string;
+    minimizeToIconNativeUnsupported: string;
+    restoreFloatHint: string;
+    compatBlockedNotice: string;
+    compatUnverifiedNotice: string;
+    noteColorLabel: string;
+    noteColorFollowSpace: string;
+    noteColorNone: string;
   };
 }
 

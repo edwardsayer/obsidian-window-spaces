@@ -74,7 +74,7 @@ Window Spaces provides unified and consistent interfaces across your workflow:
 ### 2.4 Popout Activity Bar, Context Menu & Smooth Resizing
 Window Spaces equips every independent popout window with a native-grade sidebar and Activity Bar engine:
 - **Collapsible Sidebars & Jitter-Free Resizing**: Toggle left/right sidebars using native-styled toolbar buttons. Dragging to resize uses exact `borderBoxSize` calculations with a 1px threshold guard, completely eliminating slow border shrinkage and bounce-backs.
-- **Right-Click Context Menu**: Right-click directly on any Activity Bar icon to toggle view visibility, switch sidebars, or toggle sidebar visibility.
+- **Right-Click Context Menu**: Right-click directly on any Activity Bar icon to toggle view visibility, switch sidebars, or toggle sidebar visibility. Views that cannot be classified with confidence (for example, file-type views such as Bases or Canvas, or unopened community views) are grouped under **Other views**, where each one offers **Try view** (open a temporary tab with an empty state; it is removed if Obsidian falls back to New tab) and **Add to / Remove from activity bar**.
 - **One-Click Sidebar Sync & Safe Settings Reset**: In plugin settings, easily reorder icons via drag handles, or click "Import from Main Window Sidebar" to replicate your host sidebar layout. Resetting settings restores defaults while safely preserving all saved Spaces.
 
 ![Popout Activity Bar context menu](../assets/screenshots/03-popout-activity-bar.png)

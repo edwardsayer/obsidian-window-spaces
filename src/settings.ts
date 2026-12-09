@@ -4,9 +4,11 @@ import { t } from "./i18n";
 import {
   ICON_CHOICES,
   applyItemIcon,
+  classifyAvailableViews,
   enumerateAvailableViews,
   ensureViewIcon,
   getViewsFromHostSplit,
+  resolveActivityBarItemLabel,
   resolveViewIcon,
   resolveViewLabel,
   setIconWithCheck,
@@ -367,7 +369,7 @@ export class WindowSpacesSettingTab extends PluginSettingTab {
 
     validItems.forEach((item) => {
       definitionItems.push({
-        name: item.label || resolveViewLabel(this.app, item.viewType),
+        name: resolveActivityBarItemLabel(this.app, item),
         render: (setting) => this.renderActivityBarRow(setting, side, item),
       });
     });
@@ -565,15 +567,17 @@ export class WindowSpacesSettingTab extends PluginSettingTab {
       new Set([...available.left, ...available.right].map((item) => item.viewType))
     ));
     const current = this.plugin.settings.activityBars?.[side] ?? [];
-    allTypes.forEach((viewType) => {
-      if (current.some((item) => item.viewType === viewType)) return;
-      const label = resolveViewLabel(this.app, viewType);
-      const option = selectEl.createEl("option", {
-        value: viewType,
-        text: label,
+    const groups = classifyAvailableViews(this.app, allTypes);
+    const unknownGroup = selectEl.createEl("optgroup", { attr: { label: t("activityBar.otherViews") } });
+    for (const [types, parent] of [[groups.known, selectEl], [groups.unknown, unknownGroup]] as const) {
+      types.forEach((viewType) => {
+        if (current.some((item) => item.viewType === viewType)) return;
+        const option = parent.createEl("option", { value: viewType, text: resolveViewLabel(this.app, viewType) });
+        option.setAttr("data-icon", resolveViewIcon(this.app, viewType));
+        if (parent === selectEl) selectEl.insertBefore(option, unknownGroup);
       });
-      option.setAttr("data-icon", resolveViewIcon(this.app, viewType));
-    });
+    }
+    if (!unknownGroup.children.length) unknownGroup.remove();
   }
 
   /** 在卡片上掛一次 drag & drop handler（列本身只帶 data-* 標記）。 */
