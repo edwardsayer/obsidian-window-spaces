@@ -14,6 +14,7 @@ Language: [English](user-guide.md) | **繁體中文** | [简体中文](user-guid
    - [2.2 標籤頁模式（Tab Panel）](#22-標籤頁模式tab-panel)
    - [2.3 快速彈出式對話框（Quick Popup Modal）](#23-快速彈出式對話框quick-popup-modal)
    - [2.4 Popout 彈出式視窗活動列與右鍵視圖管理](#24-popout-彈出式視窗活動列與右鍵視圖管理)
+   - [2.5 Sticky 模式（貼邊活動列、浮動側欄與置頂浮動筆記）](#25-sticky-模式貼邊活動列浮動側欄與置頂浮動筆記)
 3. [焦點攔截與全鍵盤操作流](#3-焦點攔截與全鍵盤操作流)
 4. [Per-Window 自動儲存與雙重版面防坍塌保護](#4-per-window-自動儲存與雙重版面防坍塌保護)
    - [4.1 獨立自動儲存（5 秒防抖 + 關閉即存）](#41-獨立自動儲存5-秒防抖--關閉即存)
@@ -83,6 +84,18 @@ Window Spaces 為每一個獨立的 Popout 彈出式視窗注入了原生級活�
 ![活動列設定](../assets/screenshots/05-settings-activity-bar.png)
 *設定頁提供拖曳排序與一鍵從主視窗匯入的控制項。*
 
+### 2.5 Sticky 模式（貼邊活動列、浮動側欄與置頂浮動筆記）
+任何 Window Space 都可切換為 **Sticky 模式**，在不放棄原有 Space 身分、主題視覺、自動儲存與活動列設定的前提下，化身為輕量級的跨應用桌面工作模式：
+- **啟用方式**：開啟任一 Space 的 **Space Settings**，在 *Space Behavior* 區段開啟 **Sticky Mode**；或於命令面板執行 `Window Spaces: Toggle Sticky Space`。切換器會以 `STICKY` 徽章與即時開啟狀態標示該 Space。
+- **螢幕貼邊 Rail 與可折疊浮動側欄**：精簡活動列貼靠螢幕左／右邊緣（可垂直拖曳並支援閒置自動隱藏）。點擊圖示即可展開浮動側欄，右上角可按 **Pin** 釘選常駐，未釘選時於點擊外部、按 `Esc` 或開啟檔案後自動收合。
+- **置頂浮動筆記**：從 Sticky Rail 或快速開啟功能開啟的筆記會以獨立浮動視窗呈現，支援視窗置頂（Always on Top）、透明度調整、精簡外觀、捲收至標題列、最小化為圖示、一鍵隱藏／顯示全部浮動視窗與筆記底色標記。
+
+![Sticky 模式貼邊活動列與可折疊浮動側欄](../assets/screenshots/10-sticky-mode-panel.png)
+*Sticky 模式的貼邊活動列可展開為浮動側欄，附帶釘選／收合控制鈕與快速開檔、新增浮動筆記捷徑。*
+
+![Window Spaces 切換器中的 STICKY 徽章與開啟狀態](../assets/screenshots/12-sticky-mode-switcher.png)
+*啟用 Sticky 模式的 Space 會在 Window Spaces 切換器中顯示 `STICKY` 徽章與即時開啟狀態。*
+
 ---
 
 ## 3. 焦點攔截與全鍵盤操作流
@@ -123,9 +136,12 @@ Window Spaces 採用**精確焦點攔截技術**，讓你在完全不使用滑�
 - **中央編輯區優先**：點選筆記永遠精準導向至中央內容區，永不覆蓋或破壞側邊欄既有的功能視圖。
 - **不可導航與釘選保護（Navigation Fallback）**：若中央作用中的分頁為**不可導航視圖**（如 Outline 大綱、Canvas 畫布、Graph 圖譜等）或是已被**釘選（Pinned）**的筆記分頁，直接在其上載入檔案會導致導航失敗或畫面被洗掉。Window Spaces 會自動偵測並於中央編輯區**新建獨立分頁（New Tab）**開啟檔案，兼顧操作流暢性與畫面安全。
 
-此路由行為由設定中的**「將 View 路由至所屬的 Popout 視窗」**控制（設定 → Window Spaces）。檢視探索本身仍維持全域，因此其他外掛的單例面板不會被誤判為不存在；關閉此開關後，明確的側欄請求與 Popout 開檔會回到 Obsidian 原生行為，而各視窗的筆記情境仍會保留。
+此路由行為可由全域設定中的**「將 View 路由至所屬的 Popout 視窗」**（設定 → Window Spaces）控制，亦可於個別 Space 的 **Space Settings → Space Behavior** 進行**單一 Space 覆寫**（跟隨預設／啟用／停用）。檢視探索本身仍維持全域，因此其他外掛的單例面板不會被誤判為不存在；關閉路由後，明確的側欄請求與 Popout 開檔會回到 Obsidian 原生行為，而各視窗的筆記情境仍會保留。
 
 ![將 View 路由至所屬的 Popout 視窗設定](../assets/screenshots/09-routing-setting.png)
+
+![Space 行為設定：Sticky 模式與單一 Space 路由覆寫](../assets/screenshots/11-space-behavior-settings.png)
+*在 Space Settings 中可為單一 Space 獨立設定 Sticky 模式、自動儲存與視圖路由覆寫。*
 
 ---
 

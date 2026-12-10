@@ -3,7 +3,7 @@
 <div align="center">
 
 > **解放擁擠的主視窗。將重量級外掛與多元工作流，無痛遷移至獨立、專注的 Popout 彈出式視窗工作艙。**  
-> *獨立視窗佈局 · Popout 原生活動列 · Folder Spaces 協同 · 主題邊框與視覺標識*
+> *獨立視窗佈局 · Popout 原生活動列 · Sticky 模式 · Folder Spaces 協同 · 主題邊框與視覺標識*
 
 [![Downloads](https://img.shields.io/badge/dynamic/json?style=flat-square&logo=obsidian&color=7C3AED&label=Downloads&query=%24%5B%27window-spaces%27%5D.downloads&url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json)](https://obsidian.md/plugins?id=window-spaces)
 [![Release](https://img.shields.io/github/v/release/edwardsayer/obsidian-window-spaces?style=flat-square&logo=github)](https://github.com/edwardsayer/obsidian-window-spaces/releases)
@@ -56,7 +56,7 @@ Obsidian 靈活的佈局與強大的外掛生態，讓許多人將其視為終�
 | 🧭 Popout 活動列 | 🛡️ 雙重版面防護 |
 | :---: | :---: |
 | ![Popout 活動列右鍵選單](assets/screenshots/03-popout-activity-bar.png) | ![雙重版面防護](assets/screenshots/04-layout-guardrails.png) |
-| *專屬 Popout 中的原生風格活動列與 View 上下文選單* | *三欄佈局完整保留：中央最後分頁轉為 New Tab，側欄顯示防刪 Notice* |
+| *專屬 Popout 中的原生風格活動列、`Other views` 子選單與自適應圓角內縮外框* | *三欄佈局完整保留：中央最後分頁轉為 New Tab，側欄顯示防刪 Notice* |
 
 | ⚙️ 活動列設定 | 🎨 Space 外觀 |
 | :---: | :---: |
@@ -73,6 +73,16 @@ Obsidian 靈活的佈局與強大的外掛生態，讓許多人將其視為終�
 | ![常駐於主視窗右側欄的 Window Spaces 切換器](assets/screenshots/08-window-spaces-switcher.png) |
 | *同一面板常駐於主視窗右側欄：以鍵盤快速切換 Project／Research／Writing 各區段的 Space* |
 
+| 📌 Sticky 模式：貼邊 Rail 與浮動側欄 | 🏷️ 切換器中的 Sticky 模式標記 |
+| :---: | :---: |
+| ![Sticky 模式貼邊活動列與可折疊浮動側欄](assets/screenshots/10-sticky-mode-panel.png) | ![Window Spaces 切換器中的 STICKY 徽章與開啟狀態](assets/screenshots/12-sticky-mode-switcher.png) |
+| *貼靠螢幕邊緣的活動列與可展開 File Explorer 側欄，內建釘選／收合與浮動筆記快捷按鈕* | *啟用 Sticky 模式的 Space 會在切換器中顯示 `STICKY` 徽章與即時開啟狀態* |
+
+| 🎛️ 單一 Space 行為與路由覆寫 |
+| :---: |
+| ![Space 行為設定：Sticky 模式與單一 Space 路由覆寫](assets/screenshots/11-space-behavior-settings.png) |
+| *於 Space 設定中獨立切換 Sticky 模式、自動儲存與視圖路由策略（跟隨預設／啟用／停用）* |
+
 ---
 
 ## ✨ 核心特色與近期重磅亮點
@@ -80,7 +90,7 @@ Obsidian 靈活的佈局與強大的外掛生態，讓許多人將其視為終�
 ### 🪟 1. Popout 彈出式視窗專屬活動列與雙側欄引擎 *(v1.1+ 重磅)*
 Obsidian 原生 Popout 彈出式視窗完全沒有側邊欄。Window Spaces 為彈出式視窗注入了**原生級左右垂直活動列（Activity Bar）與折疊側邊欄容器**：
 - **可折疊雙側欄**：透過頂部原生風格工具列按鈕或快捷鍵，自由展開/收合左右側邊欄。
-- **右鍵視圖上下文選單**：直接在活動列按鈕上按右鍵，可呼出原生右鍵選單快速切換/啟用/停用各個 View，或切換側欄與活動列的可見度。
+- **右鍵視圖上下文選單**：直接在活動列按鈕上按右鍵，可呼出原生右鍵選單快速切換/啟用/停用各個 View，或切換側欄與活動列的可見度。無法可靠分類或檔案型 View（如 Bases、Canvas、未開啟的社群 View）會歸入**「其他 views」**子選單，提供**試開 view** 與**加入／從活動列移除**。
 - **動態視圖探索與預熱**：直接在 Popout 側欄嵌入 File Explorer、Bookmarks（書籤）、Outline（大綱）、Search（搜尋）或第三方外掛視圖。「新增 View」會列出已註冊**以及目前已開啟**的視圖，並在可用時採用該視圖自身的顯示名稱。
 - **極致平滑的側欄調整**：採用精確的 `borderBoxSize` 測量與 1px 變動防護閥值，徹底消除側邊欄拖曳時的回彈與邊框縮水現象。
 - **設定頁拖曳排序與一鍵匯入**：在外掛設定中透過直覺的拖曳手柄（Drag-to-Reorder）自訂按鈕順序，支援從主視窗側邊欄一鍵匯入常用視圖配置；重設設定時安全保留所有已儲存的 Spaces。
@@ -94,7 +104,7 @@ Obsidian 原生 Popout 彈出式視窗完全沒有側邊欄。Window Spaces 為�
 
 ### 🎨 3. 沉浸式視窗主題邊框與標識 *(v1.1+ 核心)*
 多螢幕視窗堆疊時，再也不會迷失焦點：
-- **4 邊沉浸式邊框（Accent Perimeter Frame）**：以該 Space 的專屬主題色繪製視窗邊框（視窗最大化時自動隱藏，保持極致全螢幕體驗）。
+- **4 邊沉浸式內縮邊框（Accent Perimeter Frame）**：以該 Space 的專屬主題色繪製自適應 OS 圓角的內縮外框（支援 Windows 11/10、macOS、Linux 與多螢幕 DPI 縮放，最大化或全螢幕時圓角自動歸零）。
 - **自訂 Logo 與折頁裝飾**：自由設定專屬 Emoji 或 Lucide 圖示，搭配左上角折頁（Corner Fold）視覺點綴。
 - **狀態列空間徽章**：於 Popout 左下角即時顯示目前空間名稱與快速存檔狀態。
 - **氛圍增強**：窗格調整分隔條帶有主題色微光，左右活動列注入柔和底色。
@@ -102,7 +112,7 @@ Obsidian 原生 Popout 彈出式視窗完全沒有側邊欄。Window Spaces 為�
 ### 🎯 4. Popout 路由與雙重防坍塌保護（Popout Routing & Dual Layout Guardrails）*(v1.2+ 核心技術)*
 Obsidian 原生架構以單一主視窗為中心。從彈出式視窗開啟的 View，以及從 Popout 自身側欄開啟的筆記，常因為 Obsidian 的全域解析而落到主視窗、搶奪焦點或互相覆蓋。Window Spaces 會把這些請求導向發起它們的視窗，並加入全方位的版面防坍塌保護：
 - **內建與社群 View 多實體獨立共存**：突破官方單例限制，讓原生核心視圖（Outline 大綱、Backlinks 反向連結、Tags 標籤、Search 搜尋）與社群外掛視圖（如 Grid Explorer、Notebook Navigator 等）在主視窗與多個彈出式視窗中**同時存在多個獨立實體（Multi-Instance Concurrency）**，各自運作、永不搶焦。若某個視圖已在其他視窗開啟，請使用該 Popout 的活動列或「新增 View」開啟本地實體。
-- **全域探索與明確的 Popout 路由（Global Discovery with Explicit Popout Routing）**：`getLeavesOfType()` 保留 Obsidian 的全域結果與順序；`getLeftLeaf()` / `getRightLeaf()` 維持原生行為，讓外掛在背景初始化時仍使用主視窗側欄。受管理的 Popout 取得焦點時，明確的 `getLeaf("left"/"right")` / `ensureSideLeaf()` 請求仍會選取或建立本地側欄 Leaf，從側欄開檔則導向中央編輯區。直接重用全域清單中第一個 Leaf 的命令仍可能跳到其他視窗；若需明確的本地視圖，請使用 Popout 活動列。關閉**「將 View 路由至所屬的 Popout 視窗」**會恢復原生路由，但保留各視窗的筆記情境。本開關無法阻止其他同樣路由的外掛（例如 Folder Spaces）；需停用該外掛，或請其作者提供對應開關。
+- **全域探索與明確的 Popout 路由（Global Discovery with Explicit Popout Routing）**：`getLeavesOfType()` 保留 Obsidian 的全域結果與順序，`getLeftLeaf()` / `getRightLeaf()` 維持原生行為，且啟動期間的靜默 `ensureSideLeaf({ reveal: false })` 請求絕不被劫持進 Popout。受管理的 Popout 取得焦點時，明確的 `getLeaf("left"/"right")` / `ensureSideLeaf()` 請求會選取或建立本地側欄 Leaf，從側欄開檔則導向中央編輯區。你可在全域或單一 Space 設定中覆寫**「將 View 路由至所屬的 Popout 視窗」**（跟隨預設／啟用／停用），關閉時仍保留各視窗的筆記情境。本開關無法阻止其他同樣路由的外掛（例如 Folder Spaces）；需停用該外掛，或請其作者提供對應開關。
 - **事件廣播與作用檔案視窗感知**：精確攔截 `file-open` 事件傳遞與 `workspace.getActiveFile()`。視窗 A 的大綱與反鏈只追蹤視窗 A 當前閱讀的筆記，視窗 B 只追蹤視窗 B，徹底解決官方跨視窗連動錯亂與畫面跳動的陳年痛點。切換分頁時，**當前實際作用中的筆記優先於快取的筆記**；當焦點落在側欄或其他視窗時，快取則負責保留該視窗的筆記情境。
 - **「新增 View」納入已開啟的視圖**：`新增 View` 會列出已註冊的視圖**以及目前已開啟的視圖**；若某個視圖只在其實體上提供顯示名稱（例如 MAKE.md Navigator），會直接採用該名稱，而不是把 view type id 美化後的字串。
 - **已儲存分頁還原（Saved Tab Restoration）**：建立版面時，逐一分頁把儲存的視圖型別與狀態還原到正確的視窗。當導覽類外掛移除空白窗格、或把重複的開檔重新導向時，分頁仍能保留；延遲載入的檔案檢視則仍交由 Obsidian 原生機制控制。
@@ -134,6 +144,13 @@ Window Spaces 可以針對每一種「視窗被打開的方式」決定要介入
 - **URL 與網頁彈窗行為**：適用於顯示網址的 Popout，例如 OpenID／OAuth 登入跳轉與網頁檢視器。**完全禁用（預設）** 讓它們保持完全原生；**僅啟用狀態列** 與 **完整開啟** 則可選擇同樣的兩個介入層級。
 - **顯示空間狀態列** 仍是全域開關：關閉後，不論上面兩個策略為何，所有 Popout 都不再顯示狀態列。
 - 由 Window Spaces 切換器建立的 Space，一律以完整模式還原，不受上述設定影響。
+
+### 📌 9. Sticky 模式（Sticky Mode）*(v1.6+ 新增)*
+任何 Window Space 都可切換為 **Sticky 模式**，在不佔據整個畫面的情況下跨應用程式隨時取用筆記與側欄：
+- **螢幕貼邊 Rail 與可折疊浮動側欄**：在螢幕左／右側貼邊顯示精簡活動列，點擊即可展開浮動側欄（支援釘選常駐，或於點擊外部／按 `Esc`／開檔後自動收合），並內建快速開檔與新增浮動筆記按鈕。
+- **置頂浮動筆記（Floating Notes）**：以獨立浮動視窗開啟筆記，支援視窗置頂（Always on Top）、透明度調整、精簡外觀、捲收至標題列、最小化為圖示、一鍵隱藏／顯示全部浮動視窗與筆記底色標記。
+- **單一 Space 切換與切換器整合**：可於 Space 設定開啟 **Sticky 模式**，或透過命令面板執行 **Toggle Sticky Space**；切換器中會以 `STICKY` 徽章與即時開啟狀態清楚標示。
+- **與 Window Space 無縫銜接**：共用同一組 Space 身分、主題視覺、自動儲存與活動列項目設定，讓 Sticky 模式成為 Window Space 自然的桌面工作模式。
 
 ---
 

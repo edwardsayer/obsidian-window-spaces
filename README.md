@@ -3,7 +3,7 @@
 <div align="center">
 
 > **Transform bare popouts into dedicated, distraction-free workstations.**  
-> *Per-Window Layouts · Native Popout Activity Bars · Folder Spaces Synergy · Accent Identity Frames*
+> *Per-Window Layouts · Native Popout Activity Bars · Sticky Mode · Folder Spaces Synergy · Accent Identity Frames*
 
 [![Downloads](https://img.shields.io/badge/dynamic/json?style=flat-square&logo=obsidian&color=7C3AED&label=Downloads&query=%24%5B%27window-spaces%27%5D.downloads&url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json)](https://obsidian.md/plugins?id=window-spaces)
 [![Release](https://img.shields.io/github/v/release/edwardsayer/obsidian-window-spaces?style=flat-square&logo=github)](https://github.com/edwardsayer/obsidian-window-spaces/releases)
@@ -56,7 +56,7 @@ With **focus interception technology**, **popout activity bar engines**, and **p
 | 🧭 Popout Activity Bar | 🛡️ Dual Layout Guardrails |
 | :---: | :---: |
 | ![Popout Activity Bar context menu](assets/screenshots/03-popout-activity-bar.png) | ![Dual layout guardrails](assets/screenshots/04-layout-guardrails.png) |
-| *Native-style activity bar and view context menu in a dedicated popout* | *Three-column layout preserved: central last tab becomes New Tab while the sidebar shows its protection Notice* |
+| *Native-style activity bar, `Other views` submenu, and OS-aware rounded inset frame in a dedicated popout* | *Three-column layout preserved: central last tab becomes New Tab while the sidebar shows its protection Notice* |
 
 | ⚙️ Activity Bar Settings | 🎨 Space Appearance |
 | :---: | :---: |
@@ -73,6 +73,16 @@ With **focus interception technology**, **popout activity bar engines**, and **p
 | ![Window Spaces switcher docked in the main window's right sidebar](assets/screenshots/08-window-spaces-switcher.png) |
 | *The same panel docked in the main window's right sidebar: keyboard-driven switching across Project / Research / Writing sections* |
 
+| 📌 Sticky Mode: Edge Rail & Side Panel | 🏷️ Sticky Mode in Switcher |
+| :---: | :---: |
+| ![Sticky Mode edge rail and collapsible side panel](assets/screenshots/10-sticky-mode-panel.png) | ![Sticky Mode badge and active indicator in Window Spaces switcher](assets/screenshots/12-sticky-mode-switcher.png) |
+| *Screen-edge Activity Rail with expandable File Explorer side panel, pin/collapse controls, and floating-note shortcuts* | *Spaces in Sticky Mode display a `STICKY` badge and live active status alongside regular Window Spaces* |
+
+| 🎛️ Per-Space Behavior & Routing |
+| :---: |
+| ![Space Behavior settings with Sticky Mode and per-space routing override](assets/screenshots/11-space-behavior-settings.png) |
+| *Toggle Sticky Mode, auto-save, and per-space view routing (`Follow default` / `Enable` / `Disable`) per Space* |
+
 ---
 
 ## ✨ Key Features & Recent Highlights
@@ -80,7 +90,7 @@ With **focus interception technology**, **popout activity bar engines**, and **p
 ### 🪟 1. Popout Activity Bar & Sidebar Engine *(New in v1.1+)*
 Obsidian popout windows natively lack sidebars. Window Spaces injects a **true, native-like Activity Bar & Collapsible Sidebar engine** directly into popout windows:
 - **Collapsible Sidebars**: Toggle left/right sidebars using native-styled toolbar buttons or customizable hotkeys.
-- **Right-Click Context Menu**: Right-click directly on any Activity Bar icon to toggle view visibility, switch sidebars, or hide/show the activity bar and sidebar.
+- **Right-Click Context Menu**: Right-click directly on any Activity Bar icon to toggle view visibility, switch sidebars, or hide/show the activity bar and sidebar. Unclassified or file-type views (such as Bases, Canvas, or unopened community views) are grouped under **Other views**, offering **Try view** and **Add to / Remove from activity bar**.
 - **Dynamic View Discovery & Prewarming**: Embed File Explorer, Bookmarks, Search, Outline, or third-party views directly in popouts. Add view includes registered and already-open views, using their display names when available.
 - **Ultra-Smooth Sidebar Resizing**: Uses exact `borderBoxSize` measurements with a 1px change-threshold guard to eliminate sidebar jitter, bounce-back, and slow border shrinkage.
 - **Drag-to-Reorder & One-Click Import in Settings**: Rearrange popout activity bar buttons with intuitive drag-and-drop, and import your current main window sidebar layout with a single click; resetting settings safely preserves your saved spaces.
@@ -94,7 +104,7 @@ Pair Window Spaces with **[Folder Spaces](https://github.com/edwardsayer/obsidia
 
 ### 🎨 3. Visual Identity & Accent Window Frames *(New in v1.1+)*
 Never lose track of your open cabins across multiple displays:
-- **4-Side Perimeter Accent Frame**: Highlights the window border with your Space's theme color (automatically hides when maximized for a seamless edge-to-edge view).
+- **4-Side Perimeter Accent Frame**: Draws an OS-aware rounded inset frame in your Space's theme color (dynamically adapts to Windows 11/10, macOS, Linux, DPI scaling, and automatically resets corner radius to `0px` when maximized or fullscreen).
 - **Custom Logos & Corner Folds**: Assign any Emoji or Lucide icon, paired with folded corner accents.
 - **Status Bar Badge**: Displays the active space name and quick-save status at the bottom of the popout.
 - **Atmospheric Accents**: Subtle theme glows on pane splitters and soft background tints on activity bars.
@@ -102,7 +112,7 @@ Never lose track of your open cabins across multiple displays:
 ### 🎯 4. Popout Routing & Dual Layout Guardrails *(New in v1.2+)*
 Obsidian's architecture is natively designed around a single main window. Views opened from a popout window — and notes opened from a popout's own sidebar — frequently land in the main window, steal focus, or overwrite each other, because Obsidian resolves those requests globally. Window Spaces routes them to the window that made them, paired with comprehensive layout collapse defenses:
 - **Multi-Instance Concurrency for Core & Community Views**: Breaks Obsidian's singleton limitations. Native core views (Outline, Backlinks, Tags, Search, Bookmarks) and community plugin views (e.g. Grid Explorer, Notebook Navigator) can now **co-exist as multiple independent instances across different windows simultaneously** without stealing focus or colliding. Use the popout's activity bar or `Add view` to open a local instance of a view that is already open elsewhere.
-- **Global Discovery with Explicit Popout Routing**: `getLeavesOfType()` keeps Obsidian's global results and ordering, and `getLeftLeaf()` / `getRightLeaf()` stay native so background plugin initialization keeps its main-sidebar destination. While a managed popout is focused, explicit `getLeaf("left"/"right")` / `ensureSideLeaf()` requests still select or create local sidebar leaves, and file opens from its sidebar target the editor area. Commands that reuse the first globally discovered leaf may still focus another window; use the popout's activity bar for an explicit local view. Turning off **Route views to their popout windows** restores native routing without disabling per-window note context. This switch cannot stop another plugin that performs the same kind of routing (for example Folder Spaces); such a plugin has to be disabled, or asked for an equivalent switch.
+- **Global Discovery with Explicit Popout Routing**: `getLeavesOfType()` keeps Obsidian's global results and ordering, `getLeftLeaf()` / `getRightLeaf()` stay native, and silent startup `ensureSideLeaf({ reveal: false })` calls are never hijacked into popouts. While a managed popout is focused, explicit `getLeaf("left"/"right")` / `ensureSideLeaf()` requests select or create local sidebar leaves, and file opens from its sidebar target the editor area. You can override **Route views to their popout windows** globally or per Space (`Follow default` / `Enable` / `Disable`) in Space Settings without disabling per-window note context. This switch cannot stop another plugin that performs the same kind of routing (for example Folder Spaces); such a plugin has to be disabled, or asked for an equivalent switch.
 - **Per-Window Event Gating & Active File Tracking**: Intercepts `file-open` event broadcasts and `workspace.getActiveFile()`. An Outline in Window A strictly tracks the note active in Window A, while an Outline in Window B tracks Window B — completely eliminating cross-window context bleeding. During tab switches the live active note takes priority over the cached note, and the cache keeps a window's note context while a sidebar or another window holds focus.
 - **Dynamic View Discovery in Add view**: `Add view` lists registered views **and already-open views**, using a view's own display name when it only exposes one on its live instance (e.g. MAKE.md Navigator), instead of a prettified view type id.
 - **Saved Tab Restoration**: Restores each tab's saved view type and state in its intended window as the layout is built. This preserves tabs when navigation plugins remove empty panes or redirect duplicate file opens, while native file loading remains in control of deferred file views.
@@ -134,6 +144,13 @@ Window Spaces decides, for each way a window can be opened, how much it should t
 - **URL & web popout behavior**: applies to popouts displaying a URL, such as OpenID/OAuth login redirects and web viewers. **Disabled (default)** keeps them completely native; **Status bar only** and **Full** opt into the same two levels when you want Window Spaces present in web windows too.
 - **Show space status bar** stays a global switch: turning it off removes the status bar from every popout, regardless of the two policies above.
 - Spaces created by the Window Spaces switcher always restore in full, whatever these settings say.
+
+### 📌 9. Sticky Mode *(New in v1.6+)*
+Open any Window Space in **Sticky Mode** for a lightweight, always-accessible desktop workflow alongside other applications:
+- **Screen-Edge Rail & Collapsible Side Panel**: Dock a slim Activity Rail to the left or right screen edge with an expandable side panel (pin open or auto-collapse on outside click, `Esc`, or file open), plus quick-open and new floating-note buttons.
+- **Always-on-Top Floating Notes**: Open notes as independent floating windows with always-on-top pinning, opacity slider, simplified chrome, collapse-to-titlebar (shade), minimize-to-icon, hide/show all floats, and per-note background tinting.
+- **Per-Space Toggle & Switcher Integration**: Enable **Sticky Mode** per Space in Space Settings or run **Toggle Sticky Space** from the Command Palette; Spaces in Sticky Mode display a `STICKY` badge and live active status in the Window Spaces switcher.
+- **Unified Space Continuity**: Shares your Space's identity, theme accents, auto-save, and Activity Bar item configuration so Sticky Mode works naturally as a mode of your Window Space.
 
 ---
 

@@ -14,6 +14,7 @@ Language: **English** | [繁體中文](user-guide.zh-TW.md) | [简体中文](use
    - [2.2 Tab Panel Mode](#22-tab-panel-mode)
    - [2.3 Quick Popup Modal](#23-quick-popup-modal)
    - [2.4 Popout Activity Bar, Context Menu & Smooth Resizing](#24-popout-activity-bar-context-menu--smooth-resizing)
+   - [2.5 Sticky Mode (Edge Rail, Floating Side Panel & Always-on-Top Notes)](#25-sticky-mode-edge-rail-floating-side-panel--always-on-top-notes)
 3. [Focus Interception & Keyboard-First Navigation](#3-focus-interception--keyboard-first-navigation)
 4. [Per-Window Auto-Save & Dual Layout Collapse Guardrails](#4-per-window-auto-save--dual-layout-collapse-guardrails)
    - [4.1 Per-Space Independent Auto-Save](#41-per-space-independent-auto-save)
@@ -83,6 +84,18 @@ Window Spaces equips every independent popout window with a native-grade sidebar
 ![Activity Bar settings](../assets/screenshots/05-settings-activity-bar.png)
 *The settings view provides drag-to-reorder controls and one-click import from the main window.*
 
+### 2.5 Sticky Mode (Edge Rail, Floating Side Panel & Always-on-Top Notes)
+Any Window Space can also be opened in **Sticky Mode**, turning it into a lightweight, always-accessible desktop companion without giving up your Space's identity, theme accents, auto-save, or Activity Bar configuration:
+- **How to Enable**: Open **Space Settings** for any Space and turn on **Sticky Mode** (under *Space Behavior*), or run `Window Spaces: Toggle Sticky Space` from the Command Palette. Spaces in Sticky Mode display a `STICKY` badge and live active indicator in the Window Spaces switcher.
+- **Screen-Edge Rail & Collapsible Side Panel**: A slim rail docks to the left or right screen edge (draggable vertically, with optional auto-hide). Click any icon to expand the floating side panel, pin it open with the top-right **Pin** button, or leave it unpinned to auto-collapse on outside click, `Esc`, or file open.
+- **Always-on-Top Floating Notes**: Notes opened from the Sticky Rail or Quick Open appear as floating windows with always-on-top pinning, opacity adjustment, simplified chrome, collapse-to-titlebar (shade), minimize-to-icon, hide/show all floats, and per-note background tinting.
+
+![Sticky Mode edge rail and collapsible side panel](../assets/screenshots/10-sticky-mode-panel.png)
+*The Sticky Mode edge rail expands into a collapsible side panel with Pin/Collapse controls and quick-open / floating-note shortcuts.*
+
+![Sticky Mode badge and active status in the Window Spaces switcher](../assets/screenshots/12-sticky-mode-switcher.png)
+*Spaces in Sticky Mode appear with a `STICKY` flair badge and live active status right inside the Window Spaces switcher.*
+
 ---
 
 ## 3. Focus Interception & Keyboard-First Navigation
@@ -123,9 +136,12 @@ When clicking a file from a popout sidebar (such as File Explorer, Bookmarks, or
 - **Central Editor Priority**: Clicks from the sidebar are always routed into the central content area, never overwriting sidebar functional views.
 - **Navigation Fallback for Non-Navigable / Pinned Views**: If the active center tab contains a **non-navigable view** (e.g., Outline, Canvas, Graph) or is a **pinned tab**, attempting to navigate in-place would either fail or wipe out your active work. Window Spaces detects this state and automatically opens the file in a **new tab** in the central area.
 
-The routing is controlled by the **Route views to their popout windows** setting (`Settings → Window Spaces`). View discovery itself stays global, so single-instance panels from other plugins are not reported as missing; with the setting off, explicit sidebar requests and popout file opens fall back to Obsidian's native behaviour while per-window note context stays active.
+The routing is controlled globally by **Route views to their popout windows** (`Settings → Window Spaces`) and can also be overridden **per Space** (`Follow default` / `Enable` / `Disable`) under **Space Settings → Space Behavior**. View discovery itself stays global, so single-instance panels from other plugins are not reported as missing; with routing off, explicit sidebar requests and popout file opens fall back to Obsidian's native behaviour while per-window note context stays active.
 
 ![Route views to their popout windows setting](../assets/screenshots/09-routing-setting.png)
+
+![Space Behavior settings with Sticky Mode and per-space routing override](../assets/screenshots/11-space-behavior-settings.png)
+*Space Settings lets you configure Sticky Mode, auto-save, and per-space view routing independently for each Space.*
 
 ---
 
