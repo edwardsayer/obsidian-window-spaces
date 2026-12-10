@@ -1483,7 +1483,7 @@ body.is-popout-window.has-window-space-border.has-window-space-folded-corner::be
   border-radius: var(--window-space-frame-radius);
 }
 
-.workspace-tab-header-container.workspace-tab-header-container.window-spaces-space-identity-tab-header {
+body.is-popout-window.is-popout-window .workspace-tabs.workspace-tabs .workspace-tab-header-container.window-spaces-space-identity-tab-header {
   padding-left: calc(var(--window-spaces-activity-bar-width, 44px) + var(--tab-container-padding-left, 8px));
 }
 
@@ -1881,9 +1881,9 @@ body.is-popout-window.is-popout-window .workspace-tab-header-spacer {
 /* 隱藏側欄 view 的標準標題列（黑色 View 名稱列）。主視窗側欄是獨立的
    `.workspace-split.mod-left-split/mod-right-split`，Obsidian 用
    `.workspace-split.mod-left-split .view-header { display: none }` 隱藏；
-   popout 的側欄欄位可能是 `.workspace-tabs.workspace-tabs`（非 split），該規則不命中，
+   popout 的側欄欄位可能是 `.workspace-tabs`（非 split），該規則不命中，
    因此這裡統一以 `.window-spaces-sidebar-column` 為錨點隱藏。 */
-.window-spaces-sidebar-column .view-header {
+body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .view-header {
   display: none;
 }
 
@@ -1937,23 +1937,23 @@ body.is-popout-window .workspace-split.mod-root > :not(.window-spaces-sidebar-co
 }
 
 /* 側欄頂部頁籤列容器：重置邊距，消除頂部巨大空隙 */
-body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-container {
+body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-container {
   padding-top: 0;
   margin-top: 0;
 }
 
 /* 側欄欄位（被判定為 sidebar 的頂層欄）的 tab 只顯示 icon、隱藏文字標籤 */
-body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner-title {
+body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner-title {
   display: none;
 }
 
 /* 側欄 tab 尺寸與對齊（對齊主視窗 sidebar tab：icon 18px + 內距 8px → 寬 34px，
    height 由 flex stretch 依 container-inner 的 padding 自然得出 ~25px），去除 tab 間的直線與邊框 */
-body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header {
+body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header {
   width: var(--sidebar-tab-width, 34px);
   height: auto;
-  min-width: 0;
-  max-width: none;
+  min-width: var(--sidebar-tab-width, 34px);
+  max-width: var(--sidebar-tab-width, 34px);
   flex: 0 0 var(--sidebar-tab-width, 34px);
   padding: 0;
   margin: 0;
@@ -1961,17 +1961,17 @@ body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column
   box-shadow: none;
   box-sizing: border-box;
 }
-body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header::before,
-body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header::after {
+body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header::before,
+body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header::after {
   display: none;
   border: none;
   background: none;
 }
 /* Obsidian core 的 tab 分隔線是畫在 inner 的 ::after（非 header 本身），需另外隱藏 */
-body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner::after {
+body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner::after {
   display: none;
 }
-body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner {
+body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner {
   width: 100%;
   height: 100%;
   padding: 0 8px;
@@ -1984,7 +1984,7 @@ body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column
 }
 
 /* 強制確保側欄 tab 的 icon 容器及其 svg 顯示 (修正檔案 tab 無 icon 問題) */
-body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner-icon {
+body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1992,19 +1992,19 @@ body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column
   padding: 0;
   flex: 0 0 auto;
 }
-body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner-icon svg {
+body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner-icon svg {
   display: block;
   width: var(--icon-size, 18px);
   height: var(--icon-size, 18px);
 }
 
 /* 側欄 tab 不顯示關閉 (X) 按鈕，不顯示新增 tab (+)，也不顯示下拉選單箭頭 (tab-list) */
-body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner-close-button,
-body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-close-button {
+body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header .workspace-tab-header-inner-close-button,
+body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-close-button {
   display: none;
 }
-body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-new-tab,
-body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-tab-list {
+body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-new-tab,
+body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-tab-list {
   display: none;
 }
 
