@@ -38,7 +38,7 @@ interface PopoutLayoutRegistryState {
   activeId: string | null;
   activeEngine: PopoutLayoutEngine | null;
   methodWrappers: Map<PropertyKey, (...args: unknown[]) => unknown>;
-  proxy: PopoutLayoutEngineWithWindow;
+  proxy: PopoutLayoutEngineWithWindow | null;
   openingNewPopoutDepth: number;
 }
 
@@ -240,7 +240,7 @@ function getRegistryState(): PopoutLayoutRegistryState {
     activeId: null,
     activeEngine: null,
     methodWrappers: new Map<PropertyKey, (...args: unknown[]) => unknown>(),
-    proxy: undefined as unknown as PopoutLayoutEngineWithWindow,
+    proxy: null,
     openingNewPopoutDepth: 0,
   };
   state.proxy = createStableProxy(state);
@@ -283,6 +283,9 @@ export function acquirePopoutLayoutEngine(
     initializeNewPopoutWindow: candidate.initializeNewPopoutWindow,
   });
   selectActiveCandidate(state);
+  if (!state.proxy) {
+    state.proxy = createStableProxy(state);
+  }
   return state.proxy;
 }
 

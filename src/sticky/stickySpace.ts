@@ -79,8 +79,8 @@ interface FloatRecord {
   skipTaskbar: boolean;
   collapseMode: "none" | "shade" | "icon";
   expandedBounds: StickyRect | null;
-  topBtn: HTMLButtonElement;
-  iconBadgeEl: HTMLElement;
+  topBtn: HTMLButtonElement | null;
+  iconBadgeEl: HTMLElement | null;
 }
 
 interface RailSideContext {
@@ -464,7 +464,7 @@ export class StickySpaceManager {
       return true;
     }
     if (this.isOpen() && !this.host.isRestoringLayout() && !this.host.isOpeningRegistryPopout?.()) {
-      const activeWin = getLeafWindow(this.app.workspace.activeLeaf);
+      const activeWin = getLeafWindow(this.getCurrentActiveLeaf());
       if (activeWin && this.floats.some((f) => f.win === activeWin)) {
         this.stickyWindows.add(popoutWindow);
         window.setTimeout(() => {
@@ -504,7 +504,7 @@ export class StickySpaceManager {
     this.activeLayout = layout;
     this.state = sanitizeStickyLayoutData(layout.sticky);
 
-    const visibility = resolveRailSideVisibility(layout, this.host.getDefaultActivityBarVisible);
+    const visibility = resolveRailSideVisibility(layout, (side) => this.host.getDefaultActivityBarVisible(side));
     for (const side of RAIL_SIDES) {
       const ctx = this.rails[side];
       const railState = this.getRailState(side);
@@ -556,7 +556,7 @@ export class StickySpaceManager {
     }
 
     // 2. 依最新 activityBars[side].show 開啟／關閉／更新左右兩側 Rail
-    const visibility = resolveRailSideVisibility(layout, this.host.getDefaultActivityBarVisible);
+    const visibility = resolveRailSideVisibility(layout, (side) => this.host.getDefaultActivityBarVisible(side));
     for (const side of RAIL_SIDES) {
       const ctx = this.rails[side];
       const nextItems = resolveRailItemsForSpace(layout, this.host.getDefaultRailItems(side), side);
@@ -1084,6 +1084,11 @@ export class StickySpaceManager {
     return Boolean(viewType && !isStickyDocumentViewType(viewType));
   }
 
+  private getCurrentActiveLeaf(): WorkspaceLeaf | null {
+    const ws = this.app.workspace;
+    return typeof ws.getMostRecentLeaf === "function" ? ws.getMostRecentLeaf() : null;
+  }
+
   private getFocusedStickyWindow(): Window | null {
     if (!this.isOpen() || !this.isSpaceRoutingEnabled()) return null;
     if (typeof window !== "undefined" && typeof window.document?.hasFocus === "function" && window.document.hasFocus()) {
@@ -1093,7 +1098,7 @@ export class StickySpaceManager {
     if (focused && focused !== window && this.isStickyWindow(focused)) {
       return focused;
     }
-    const activeLeafWin = getLeafWindow(this.app.workspace.activeLeaf);
+    const activeLeafWin = getLeafWindow(this.getCurrentActiveLeaf());
     if (activeLeafWin && activeLeafWin !== window && this.isStickyWindow(activeLeafWin)) {
       return activeLeafWin;
     }
@@ -1230,11 +1235,10 @@ export class StickySpaceManager {
     const wsRecord = ws as unknown as Record<string, unknown>;
     const origGetLeaf = ws.getLeaf;
 
-    // INTERNAL API: Workspace.activeLeaf - synchronous active-leaf lookup to identify Sticky Rail / tool Float origin.
     this.patchedRouterMethods.push(
       patchMethodPrototypeSafe(wsRecord, "getLeaf", (...args: unknown[]): WorkspaceLeaf => {
         if (args[0] !== "split" && args[0] !== "left" && args[0] !== "right" && args[0] !== "window" && !this.host.isRestoringLayout()) {
-          const activeWin = getLeafWindow(this.app.workspace.activeLeaf);
+          const activeWin = getLeafWindow(this.getCurrentActiveLeaf());
           if (this.isRoutingOriginWindow(activeWin)) {
             const target = this.getReusableOrNewFloatLeafSync();
             if (target) {
@@ -1246,7 +1250,7 @@ export class StickySpaceManager {
             }
           }
         }
-        return origGetLeaf.apply(ws, args) as WorkspaceLeaf;
+        return Reflect.apply(origGetLeaf, ws, args);
       }),
     );
 
@@ -1358,7 +1362,7 @@ export class StickySpaceManager {
             newLeaf !== "window" &&
             !this.host.isRestoringLayout()
           ) {
-            const activeWin = getLeafWindow(this.app.workspace.activeLeaf);
+            const activeWin = getLeafWindow(this.getCurrentActiveLeaf());
             if (this.isRoutingOriginWindow(activeWin)) {
               const filePart = linktext.split("#")[0].split("^")[0];
               const dest = filePart ? this.app.metadataCache.getFirstLinkpathDest(filePart, sourcePath ?? "") : null;
@@ -1384,7 +1388,7 @@ export class StickySpaceManager {
         patchMethodPrototypeSafe(wsRecord, "createLeafBySplit", (...args: unknown[]): WorkspaceLeaf => {
           if (!this.host.isRestoringLayout() && this.internalLeafCreationDepth === 0 && !this.host.isOpeningRegistryPopout?.()) {
             const targetLeaf = args[0] as WorkspaceLeaf | undefined;
-            const targetWin = getLeafWindow(targetLeaf) ?? getLeafWindow(this.app.workspace.activeLeaf);
+            const targetWin = getLeafWindow(targetLeaf) ?? getLeafWindow(this.getCurrentActiveLeaf());
             if (this.isRoutingOriginWindow(targetWin)) {
               const target = this.getReusableOrNewFloatLeafSync();
               if (target) {
@@ -1396,7 +1400,7 @@ export class StickySpaceManager {
               }
             }
           }
-          return origSplit.apply(ws, args) as WorkspaceLeaf;
+          return Reflect.apply(origSplit, ws, args);
         }),
       );
     }
@@ -1473,8 +1477,7 @@ export class StickySpaceManager {
   }
 
   private getActiveLeafInFloat(record: FloatRecord): WorkspaceLeaf | null {
-    // INTERNAL API: Workspace.activeLeaf - checks if Obsidian global active leaf currently belongs to this Float View.
-    const currentActive = this.app.workspace.activeLeaf;
+    const currentActive = this.getCurrentActiveLeaf();
     if (currentActive && getLeafWindow(currentActive) === record.win) {
       return currentActive;
     }
@@ -1502,8 +1505,7 @@ export class StickySpaceManager {
 
   private collectCandidateTabs(): RouteCandidateTab[] {
     const tabs: RouteCandidateTab[] = [];
-    // INTERNAL API: Workspace.activeLeaf - compares against active tab when resolving per-window active state.
-    const activeLeaf = this.app.workspace.activeLeaf;
+    const activeLeaf = this.getCurrentActiveLeaf();
     this.app.workspace.iterateAllLeaves((leaf) => {
       const win = getLeafWindow(leaf);
       const rec = win ? this.floats.find((f) => f.win === win) : undefined;
@@ -1543,7 +1545,9 @@ export class StickySpaceManager {
     opts: { cleanupTempLeaf: () => void; onProceed?: () => void },
   ): void {
     const leafRecord = candidateLeaf as unknown as Record<string, unknown>;
-    const origOpenFile = candidateLeaf.openFile;
+    const origOpenFile = Reflect.get(leafRecord, "openFile") as
+      | ((file: TFile, openState?: unknown) => Promise<void>)
+      | undefined;
     // INTERNAL API: WorkspaceLeaf.openLinkText - optional internal subpath-aware link opener on WorkspaceLeaf.
     const origOpenLinkText = (candidateLeaf as unknown as {
       openLinkText?: (linktext: string, sourcePath: string, openViewState?: unknown) => Promise<void>;
@@ -1775,8 +1779,7 @@ export class StickySpaceManager {
     const doc = win.document;
     const railState = this.getRailState(ctx.side);
 
-    const rail = doc.createElement("div");
-    rail.className = STICKY_RAIL_CLASS;
+    const rail = doc.body.createDiv(STICKY_RAIL_CLASS);
     rail.addEventListener("contextmenu", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -1785,17 +1788,14 @@ export class StickySpaceManager {
       }
     });
 
-    const grip = doc.createElement("div");
-    grip.className = "sticky-rail-grip";
+    const grip = rail.createDiv("sticky-rail-grip");
     grip.setAttribute("title", t("sticky.dragRailHint"));
     setIcon(grip, "grip-horizontal");
     this.installRailPointerDrag(ctx, grip, win);
-    rail.appendChild(grip);
 
     const addBtn = (key: string, icon: string, hint: string, onClick: () => void) => {
-      const btn = createStickyIconButton(doc, icon, hint, onClick, true);
+      const btn = createStickyIconButton(rail, icon, hint, onClick, true);
       ctx.buttons.set(key, btn);
-      rail.appendChild(btn);
     };
 
     for (const item of ctx.items) {
@@ -1804,9 +1804,7 @@ export class StickySpaceManager {
       addBtn(item.viewType, icon, hint, () => this.togglePanelView(ctx, item.viewType));
     }
 
-    const sep1 = doc.createElement("div");
-    sep1.className = "sticky-rail-sep";
-    rail.appendChild(sep1);
+    rail.createDiv("sticky-rail-sep");
 
     const autoHideIcon = ctx.side === "right" ? "panel-right-close" : "panel-left-close";
     addBtn("autohide", autoHideIcon, t("sticky.autoHideOffHint"), () => {
@@ -1816,25 +1814,16 @@ export class StickySpaceManager {
       this.scheduleSave();
     });
 
-    const spacer = doc.createElement("div");
-    spacer.className = "sticky-rail-spacer";
-    rail.appendChild(spacer);
-
-    const sep2 = doc.createElement("div");
-    sep2.className = "sticky-rail-sep";
-    rail.appendChild(sep2);
+    rail.createDiv("sticky-rail-spacer");
+    rail.createDiv("sticky-rail-sep");
 
     addBtn("quickopen", "file-search", t("sticky.quickOpenHint"), () => this.openQuickOpenInMainWindow());
     addBtn("newnote", "file-plus", t("sticky.newNoteHint"), () => void this.createStickyNote());
     addBtn("hidefloats", "eye", t("sticky.hideFloatsHint"), () => this.toggleHideFloats());
     addBtn("close", "x", t("sticky.closeSpaceHint"), () => void this.closeAll(true));
 
-    const pillIcon = doc.createElement("div");
-    pillIcon.className = "sticky-rail-pill-icon";
+    const pillIcon = rail.createDiv("sticky-rail-pill-icon");
     setIcon(pillIcon, ctx.side === "right" ? "chevrons-left" : "chevrons-right");
-    rail.appendChild(pillIcon);
-
-    doc.body.appendChild(rail);
   }
 
   private mountRailAndHeaderUI(ctx: RailSideContext, win: Window): void {
@@ -1850,11 +1839,10 @@ export class StickySpaceManager {
     ctx.buttons.clear();
     this.renderRailBarElement(ctx, win);
 
-    const tabHeader = doc.querySelector(".workspace-tab-header-container");
+    const tabHeader = doc.querySelector<HTMLElement>(".workspace-tab-header-container");
     if (tabHeader && !tabHeader.querySelector(`.${STICKY_TAB_CONTROLS_CLASS}`)) {
-      const controls = doc.createElement("div");
-      controls.className = STICKY_TAB_CONTROLS_CLASS;
-      const pinBtn = createStickyIconButton(doc, "pin", ctx.panelPinned ? t("sticky.unpinPanelHint") : t("sticky.pinPanelHint"), () => {
+      const controls = tabHeader.createDiv(STICKY_TAB_CONTROLS_CLASS);
+      const pinBtn = createStickyIconButton(controls, "pin", ctx.panelPinned ? t("sticky.unpinPanelHint") : t("sticky.pinPanelHint"), () => {
         ctx.panelPinned = !ctx.panelPinned;
         pinBtn.classList.toggle("is-active", ctx.panelPinned);
         pinBtn.setAttribute("title", ctx.panelPinned ? t("sticky.unpinPanelHint") : t("sticky.pinPanelHint"));
@@ -1865,9 +1853,7 @@ export class StickySpaceManager {
         this.scheduleSave();
       });
       pinBtn.classList.toggle("is-active", ctx.panelPinned);
-      const closeBtn = createStickyIconButton(doc, "x", t("sticky.collapsePanelHint"), () => this.collapsePanel(ctx));
-      controls.append(pinBtn, closeBtn);
-      tabHeader.appendChild(controls);
+      createStickyIconButton(controls, "x", t("sticky.collapsePanelHint"), () => this.collapsePanel(ctx));
     }
 
     ctx.bw?.on?.("blur", () => {
@@ -2411,7 +2397,7 @@ export class StickySpaceManager {
     const title = fileName
       ? (fileName.split("/").pop() ?? fileName)
       : (displayText || viewState?.type || "Sticky Note");
-    record.iconBadgeEl.setAttribute("title", `${title} — ${t("sticky.restoreFloatHint")}`);
+    record.iconBadgeEl?.setAttribute("title", `${title} — ${t("sticky.restoreFloatHint")}`);
     this.refreshFloatNoteTint(record);
   }
 
@@ -2500,7 +2486,7 @@ export class StickySpaceManager {
   private applyFloatChromeState(record: FloatRecord): void {
     const doc = record.win.document;
     doc.body.classList.toggle(STICKY_SIMPLIFY_CLASS, record.simplify);
-    record.topBtn.classList.toggle("is-active", record.onTop);
+    record.topBtn?.classList.toggle("is-active", record.onTop);
     this.updateFloatMetadata(record);
     record.bw?.setOpacity?.(record.opacity);
     record.bw?.setSkipTaskbar?.(record.skipTaskbar);
@@ -2677,8 +2663,8 @@ export class StickySpaceManager {
       skipTaskbar: false,
       collapseMode: "none",
       expandedBounds: null,
-      topBtn: null as unknown as HTMLButtonElement,
-      iconBadgeEl: null as unknown as HTMLElement,
+      topBtn: null,
+      iconBadgeEl: null,
     };
 
     const toggleOnTop = () => {
@@ -2801,25 +2787,20 @@ export class StickySpaceManager {
       menu.showAtMouseEvent(ev);
     };
 
-    const chromeBtn = createStickyIconButton(doc, "sliders-horizontal", t("sticky.chromeSettingsHint"), openChromeMenu);
-    const topBtn = createStickyIconButton(doc, "arrow-up-to-line", t("sticky.alwaysOnTopHint"), toggleOnTop);
-    const closeBtn = createStickyIconButton(doc, "x", t("sticky.closeFloatHint"), () => win.close());
-    record.topBtn = topBtn;
-
-    const tabHeader = doc.querySelector(".workspace-tab-header-container");
+    const tabHeader = doc.querySelector<HTMLElement>(".workspace-tab-header-container");
     if (tabHeader) {
       if (!tabHeader.querySelector(`.${STICKY_TAB_CONTROLS_CLASS}`)) {
-        const controls = doc.createElement("div");
-        controls.className = STICKY_TAB_CONTROLS_CLASS;
-        controls.append(chromeBtn, topBtn, closeBtn);
-        tabHeader.appendChild(controls);
+        const controls = tabHeader.createDiv(STICKY_TAB_CONTROLS_CLASS);
+        createStickyIconButton(controls, "sliders-horizontal", t("sticky.chromeSettingsHint"), openChromeMenu);
+        const topBtn = createStickyIconButton(controls, "arrow-up-to-line", t("sticky.alwaysOnTopHint"), toggleOnTop);
+        createStickyIconButton(controls, "x", t("sticky.closeFloatHint"), () => win.close());
+        record.topBtn = topBtn;
       }
       this.installActiveTabHeaderShadeToggle(record, tabHeader);
     }
 
     // Mini square icon badge shown when minimized to icon
-    const badge = doc.createElement("div");
-    badge.className = STICKY_ICON_BADGE_CLASS;
+    const badge = doc.body.createDiv(STICKY_ICON_BADGE_CLASS);
     setIcon(badge, "sticky-note");
     let iconDragging = false;
     let iconMoved = false;
@@ -2863,7 +2844,6 @@ export class StickySpaceManager {
     badge.addEventListener("pointerup", onBadgeUp);
     badge.addEventListener("pointercancel", onBadgeUp);
     record.iconBadgeEl = badge;
-    doc.body.appendChild(badge);
 
     this.floats.push(record);
     this.applyFloatChromeState(record);

@@ -425,26 +425,27 @@ export function ensureStickyStyle(doc: Document): void {
     }
     return;
   }
-  const el = doc.createElement("style");
-  el.id = STICKY_STYLE_ID;
-  el.textContent = STICKY_CSS;
-  doc.head.appendChild(el);
+  doc.head.createEl("style", {
+    attr: { id: STICKY_STYLE_ID },
+    text: STICKY_CSS,
+  });
 }
 
 export function createStickyIconButton(
-  doc: Document,
+  parentEl: HTMLElement,
   iconName: string,
   hint: string,
   onClick: (ev: MouseEvent) => void,
   useNativeTitleOnly = false,
 ): HTMLButtonElement {
-  const btn = doc.createElement("button");
-  btn.type = "button";
-  btn.className = "clickable-icon";
-  btn.setAttribute("title", hint);
+  const attr: Record<string, string> = { type: "button", title: hint };
   if (!useNativeTitleOnly) {
-    btn.setAttribute("aria-label", hint);
+    attr["aria-label"] = hint;
   }
+  const btn = parentEl.createEl("button", {
+    cls: "clickable-icon",
+    attr,
+  });
   setIcon(btn, iconName);
   btn.addEventListener("click", (ev) => {
     ev.stopPropagation();
