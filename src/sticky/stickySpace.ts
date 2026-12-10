@@ -1324,7 +1324,7 @@ export class StickySpaceManager {
     this.patchedRouterMethods.push(
       patchMethodPrototypeSafe(wsRecord, "getLeaf", (...args: unknown[]): WorkspaceLeaf => {
         if (args[0] !== "split" && args[0] !== "left" && args[0] !== "right" && args[0] !== "window" && !this.host.isRestoringLayout()) {
-          const activeWin = getLeafWindow(this.getCurrentActiveLeaf());
+          const activeWin = this.getFocusedStickyWindow() ?? getLeafWindow(this.getCurrentActiveLeaf());
           if (this.isRoutingOriginWindow(activeWin)) {
             const target = this.getReusableOrNewFloatLeafSync(activeWin);
             if (target) {
@@ -1448,7 +1448,7 @@ export class StickySpaceManager {
             newLeaf !== "window" &&
             !this.host.isRestoringLayout()
           ) {
-            const activeWin = getLeafWindow(this.getCurrentActiveLeaf());
+            const activeWin = this.getFocusedStickyWindow() ?? getLeafWindow(this.getCurrentActiveLeaf());
             if (this.isRoutingOriginWindow(activeWin)) {
               const filePart = linktext.split("#")[0].split("^")[0];
               const dest = filePart ? this.app.metadataCache.getFirstLinkpathDest(filePart, sourcePath ?? "") : null;
@@ -1474,7 +1474,7 @@ export class StickySpaceManager {
         patchMethodPrototypeSafe(wsRecord, "createLeafBySplit", (...args: unknown[]): WorkspaceLeaf => {
           if (!this.host.isRestoringLayout() && this.internalLeafCreationDepth === 0 && !this.host.isOpeningRegistryPopout?.()) {
             const targetLeaf = args[0] as WorkspaceLeaf | undefined;
-            const targetWin = getLeafWindow(targetLeaf) ?? getLeafWindow(this.getCurrentActiveLeaf());
+            const targetWin = getLeafWindow(targetLeaf) ?? this.getFocusedStickyWindow() ?? getLeafWindow(this.getCurrentActiveLeaf());
             if (this.isRoutingOriginWindow(targetWin)) {
               const target = this.getReusableOrNewFloatLeafSync(targetWin);
               if (target) {
