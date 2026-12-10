@@ -245,6 +245,7 @@ export class StickySpaceManager {
 
   private patchedRouterMethods: PatchedMethodRecord[] = [];
   private internalLeafCreationDepth = 0;
+  private lastFloatTabDragAt = 0;
   private warnedCompatViews = new Set<string>();
   private eventRefs: EventRef[] = [];
   private metaEventRefs: EventRef[] = [];
@@ -465,13 +466,25 @@ export class StickySpaceManager {
     }
     if (this.isOpen() && !this.host.isRestoringLayout() && !this.host.isOpeningRegistryPopout?.()) {
       const activeWin = getLeafWindow(this.getCurrentActiveLeaf());
-      if (activeWin && this.floats.some((f) => f.win === activeWin)) {
+      const fromActiveFloat = Boolean(activeWin && this.floats.some((f) => f.win === activeWin));
+      const fromRecentFloatTabDrag =
+        this.floats.length > 0 &&
+        Date.now() - this.lastFloatTabDragAt < 5000 &&
+        (activeWin === popoutWindow || !activeWin || this.isStickyWindow(activeWin));
+      if (fromActiveFloat || fromRecentFloatTabDrag) {
         this.stickyWindows.add(popoutWindow);
+        this.host.applySpaceTheme?.(popoutWindow, this.activeLayout);
         window.setTimeout(() => {
           if (this.isAppQuitting) return;
           if (!popoutWindow.closed && !this.floats.some((f) => f.win === popoutWindow)) {
-            this.attachFloatChrome(popoutWindow);
+            const rec = this.attachFloatChrome(popoutWindow);
+            this.refreshFloatNoteTint(rec);
             this.scheduleSave();
+            window.setTimeout(() => {
+              if (this.isAppQuitting || popoutWindow.closed) return;
+              this.host.applySpaceTheme?.(popoutWindow, this.activeLayout);
+              this.refreshFloatNoteTint(rec);
+            }, 200);
           }
         }, 120);
         return true;
@@ -2913,11 +2926,20 @@ export class StickySpaceManager {
 
     this.floats.push(record);
     this.applyFloatChromeState(record);
+    this.refreshFloatNoteTint(record);
     this.activeFloatId = id;
 
     win.addEventListener("focus", () => {
       this.activeFloatId = id;
     });
+    const markFloatTabDrag = (ev: Event) => {
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest?.(".workspace-tab-header")) {
+        this.lastFloatTabDragAt = Date.now();
+      }
+    };
+    doc.addEventListener("dragstart", markFloatTabDrag, true);
+    doc.addEventListener("pointerdown", markFloatTabDrag, true);
     let snapTimer: number | null = null;
     bw?.on?.("moved", () => {
       if (record.collapseMode === "icon") {
