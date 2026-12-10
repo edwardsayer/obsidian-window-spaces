@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { decideStickyRoute, RouteCandidateTab } from "../src/sticky/stickyRouter";
 import { getStickyCompatInfo, isStickyDocumentViewType } from "../src/sticky/stickyCompat";
@@ -25,7 +27,6 @@ import {
 } from "../src/sticky/stickyWindow";
 import type { ActivityBarItem, WindowLayout } from "../src/types";
 import {
-  ensureStickyStyle,
   removeStickyChromeFromDocument,
   resolveStickyNoteColor,
   STICKY_FLOAT_CLASS,
@@ -35,9 +36,16 @@ import {
   STICKY_RAIL_RIGHT_CLASS,
   STICKY_SHADE_CLASS,
   STICKY_SIMPLIFY_CLASS,
-  STICKY_STYLE_ID,
   STICKY_TAB_CONTROLS_CLASS,
 } from "../src/sticky/stickyChrome";
+
+function readStickyModeCss(): string {
+  const fullCss = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
+  const marker = "Sticky Mode (Edge Rail, Collapsible Side Panel & Floating Notes)";
+  const idx = fullCss.indexOf(marker);
+  expect(idx).toBeGreaterThan(-1);
+  return fullCss.slice(idx);
+}
 
 describe("stickyRouter", () => {
   const sampleTabs: RouteCandidateTab[] = [
@@ -294,15 +302,15 @@ describe("sticky.chrome persistence & DOM helpers", () => {
     });
   });
 
-  it("injects sticky chrome CSS without hardcoded px and cleans up all float chrome classes/elements", () => {
-    const doc = document.implementation.createHTMLDocument("sticky-float");
-    ensureStickyStyle(doc);
-    const styleText = doc.getElementById(STICKY_STYLE_ID)?.textContent ?? "";
+  it("defines sticky chrome CSS in styles.css without hardcoded px or !important and cleans up all float chrome classes/elements", () => {
+    const styleText = readStickyModeCss();
     expect(styleText).toContain(STICKY_SIMPLIFY_CLASS);
     expect(styleText).toContain(STICKY_RAIL_RIGHT_CLASS);
     expect(styleText).toContain(STICKY_NOTE_TINT_CLASS);
     expect(styleText).not.toMatch(/\b\d+px\b/);
+    expect(styleText).not.toContain("!important");
 
+    const doc = document.implementation.createHTMLDocument("sticky-float");
     doc.body.style.setProperty("--sticky-note-bg-color", "#3b82f6");
     doc.body.classList.add(STICKY_FLOAT_CLASS, STICKY_SIMPLIFY_CLASS, STICKY_NOTE_TINT_CLASS);
     const controls = doc.createElement("div");
@@ -428,12 +436,11 @@ describe("sticky.icon collapse persistence & layout", () => {
   });
 
   it("hides only tab content in shade mode and removes shade/icon artifacts on cleanup", () => {
-    const doc = document.implementation.createHTMLDocument("sticky-icon");
-    ensureStickyStyle(doc);
-    const styleText = doc.getElementById(STICKY_STYLE_ID)?.textContent ?? "";
+    const styleText = readStickyModeCss();
     expect(styleText).toContain(`.${STICKY_SHADE_CLASS} .workspace-tab-container`);
     expect(styleText).not.toContain(`.${STICKY_SHADE_CLASS} .workspace-split.mod-root`);
 
+    const doc = document.implementation.createHTMLDocument("sticky-icon");
     doc.body.classList.add(STICKY_FLOAT_CLASS, STICKY_SHADE_CLASS, STICKY_ICON_CLASS);
     const badge = doc.createElement("div");
     badge.className = STICKY_ICON_BADGE_CLASS;

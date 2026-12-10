@@ -28,7 +28,6 @@ import {
   STICKY_SIMPLIFY_CLASS,
   STICKY_TAB_CONTROLS_CLASS,
   createStickyIconButton,
-  ensureStickyStyle,
   removeStickyChromeFromDocument,
   resolveStickyNoteColor,
 } from "./stickyChrome";
@@ -713,7 +712,6 @@ export class StickySpaceManager {
           applyAlwaysOnTop(ctx.bw, true, "pop-up-menu");
           ctx.bw.setMinimumSize(1, 1);
         }
-        ensureStickyStyle(targetWin.document);
         targetWin.document.body.classList.add(
           STICKY_RAIL_PANEL_CLASS,
           side === "right" ? STICKY_RAIL_RIGHT_CLASS : STICKY_RAIL_LEFT_CLASS,
@@ -1887,7 +1885,6 @@ export class StickySpaceManager {
 
   private mountRailAndHeaderUI(ctx: RailSideContext, win: Window): void {
     const doc = win.document;
-    ensureStickyStyle(doc);
     doc.body.classList.add(
       STICKY_RAIL_PANEL_CLASS,
       ctx.side === "right" ? STICKY_RAIL_RIGHT_CLASS : STICKY_RAIL_LEFT_CLASS,
@@ -2727,7 +2724,6 @@ export class StickySpaceManager {
     const bw = getBrowserWindow(win);
     const id = this.nextFloatId++;
     const doc = win.document;
-    ensureStickyStyle(doc);
     doc.body.classList.add(STICKY_FLOAT_CLASS);
     this.host.applySpaceTheme?.(win, this.activeLayout);
 

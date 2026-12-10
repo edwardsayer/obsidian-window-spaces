@@ -550,7 +550,7 @@ describe("Validation & Auto-Save Guardrails (validationAndGuardrails.test.ts)", 
   test("force-new restore should not select the source window when leaf IDs overlap", () => {
     const makeWindow = (isPopout: boolean) => ({
       document: {
-        body: { classList: { contains: () => isPopout } },
+        body: { classList: { contains: (cls: string) => isPopout && cls === "is-popout-window" } },
       },
     }) as Window;
     const sourceWindow = makeWindow(true);
@@ -598,7 +598,7 @@ describe("Validation & Auto-Save Guardrails (validationAndGuardrails.test.ts)", 
   test("first restore should ignore the main window and select the only popout", () => {
     const makeWindow = (isPopout: boolean) => ({
       document: {
-        body: { classList: { contains: () => isPopout } },
+        body: { classList: { contains: (cls: string) => isPopout && cls === "is-popout-window" } },
       },
     }) as Window;
     const mainWindow = makeWindow(false);
@@ -633,7 +633,7 @@ describe("Validation & Auto-Save Guardrails (validationAndGuardrails.test.ts)", 
   test("force-new restore should find a rebuilt source window by its files", () => {
     const makePopoutWindow = () => ({
       document: {
-        body: { classList: { contains: () => true } },
+        body: { classList: { contains: (cls: string) => cls === "is-popout-window" } },
       },
     }) as Window;
     const staleSourceWindow = makePopoutWindow();
@@ -673,7 +673,7 @@ describe("Validation & Auto-Save Guardrails (validationAndGuardrails.test.ts)", 
   test("third force-new restore should preserve every earlier popout label", () => {
     const makePopoutWindow = () => ({
       document: {
-        body: { classList: { contains: () => true } },
+        body: { classList: { contains: (cls: string) => cls === "is-popout-window" } },
       },
     }) as Window;
     const staleFirstWindow = makePopoutWindow();

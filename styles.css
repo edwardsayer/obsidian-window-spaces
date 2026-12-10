@@ -2173,3 +2173,457 @@ body.is-popout-window.is-popout-window .window-spaces-sidebar-column.window-spac
   gap: 8px;
 }
 
+
+/* ============================================================================
+   Sticky Mode (Edge Rail, Collapsible Side Panel & Floating Notes)
+   ============================================================================ */
+
+/* Hide status bars / native ribbons / Window Spaces activity bar inside Sticky Mode windows */
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win .status-bar,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win .status-bar,
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win .window-spaces-layout-status,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win .window-spaces-layout-status,
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win .workspace-ribbon,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win .workspace-ribbon,
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win .window-spaces-activity-bar,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win .window-spaces-activity-bar,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win .mod-left-split,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win .mod-right-split {
+  display: none;
+}
+
+/* Hide native min/max/close buttons so integrated tab-bar controls sit on the far right */
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win .titlebar-button-container.mod-right,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win .titlebar-button-container.mod-right {
+  display: none;
+}
+
+/* ---- Unified Rail + Side Panel Window (Left & Right) ---- */
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win .tooltip {
+  display: none;
+}
+
+/* Rail + Side Panel never displays the top-left folded-corner decoration (Float Note still respects Space setting) */
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.has-window-space-folded-corner::before {
+  display: none;
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win:not(.window-spaces-sticky-panel-open) .workspace-split.mod-root {
+  display: none;
+}
+
+body.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-panel-open:not(.window-spaces-sticky-rail-side-right) .workspace-split.mod-root {
+  margin-left: calc(var(--ribbon-width) + var(--sticky-rail-edge-bleed, 0em));
+}
+
+body.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-panel-open.window-spaces-sticky-rail-side-right .workspace-split.mod-root {
+  margin-left: 0;
+  margin-right: calc(var(--ribbon-width) + var(--sticky-rail-edge-bleed, 0em));
+}
+
+body.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-panel-open.window-spaces-sticky-rail-flush-edge:not(.window-spaces-sticky-rail-side-right) .workspace-split.mod-root {
+  margin-left: calc(var(--ribbon-width) - var(--size-2-2) + var(--sticky-rail-edge-bleed, 0em));
+}
+
+body.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-panel-open.window-spaces-sticky-rail-flush-edge.window-spaces-sticky-rail-side-right .workspace-split.mod-root {
+  margin-left: 0;
+  margin-right: calc(var(--ribbon-width) - var(--size-2-2) + var(--sticky-rail-edge-bleed, 0em));
+}
+
+/* Hide the Space outer border & corner radius on the screen-touching edge when Rail is expanded */
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-flush-edge:not(.window-spaces-sticky-rail-side-right).has-window-space-border::after {
+  inset: 0 0 0 calc(-1 * var(--window-space-border-inset, var(--border-width)));
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-flush-edge.window-spaces-sticky-rail-side-right.has-window-space-border::after {
+  inset: 0 calc(-1 * var(--window-space-border-inset, var(--border-width))) 0 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* Native Obsidian Side Panel styling */
+.window-spaces-sticky-rail-panel-win .workspace-tabs,
+.window-spaces-sticky-rail-panel-win .workspace-leaf-content {
+  background-color: var(--background-secondary);
+}
+
+.window-spaces-sticky-rail-panel-win .workspace-leaf-content .view-content {
+  background-color: transparent;
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .view-header,
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header-inner-title,
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header .workspace-tab-header-inner-close-button,
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header:hover .workspace-tab-header-inner-close-button,
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header.is-active .workspace-tab-header-inner-close-button,
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header-close-button,
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header-new-tab,
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header-tab-list {
+  display: none;
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header-container {
+  height: var(--header-height);
+  padding: 0 var(--size-4-2);
+  margin: 0;
+  background: var(--background-secondary);
+  display: flex;
+  align-items: center;
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header-container-inner {
+  flex: 0 0 auto;
+  overflow-x: hidden;
+  display: flex;
+  align-items: center;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  gap: var(--size-2-1);
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header {
+  width: var(--sidebar-tab-width, var(--size-4-8));
+  height: auto;
+  min-width: var(--sidebar-tab-width, var(--size-4-8));
+  max-width: var(--sidebar-tab-width, var(--size-4-8));
+  flex: 0 0 var(--sidebar-tab-width, var(--size-4-8));
+  padding: 0;
+  margin: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header::before,
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header::after,
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header-inner::after {
+  display: none;
+  border: none;
+  background: none;
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header-inner {
+  width: 100%;
+  height: calc(var(--icon-size) + 2 * var(--size-2-2));
+  padding: 0 var(--size-4-2);
+  margin: 0;
+  border: none;
+  border-radius: var(--clickable-icon-radius, var(--radius-s));
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: transparent;
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header:hover .workspace-tab-header-inner,
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header.is-active .workspace-tab-header-inner {
+  background-color: var(--background-modifier-hover);
+  color: var(--tab-text-color-active, var(--text-normal));
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-panel-win .workspace-tab-header-inner-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-rail-panel-win .workspace-tab-header-spacer,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win .workspace-tab-header-spacer {
+  display: flex;
+  flex: 1 1 auto;
+}
+
+/* ---- Rail (fixed left or right strip inside the unified window) ---- */
+.window-spaces-sticky-rail {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--ribbon-width) + var(--sticky-rail-edge-bleed, 0em));
+  padding: var(--size-2-2) 0 var(--size-2-2) var(--sticky-rail-edge-bleed, 0em);
+  box-sizing: border-box;
+  z-index: calc(var(--layer-notice) + 1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--size-2-1);
+  background: var(--background-secondary);
+  border-right: var(--border-width) solid var(--background-modifier-border);
+  overflow: hidden;
+  user-select: none;
+}
+
+.window-spaces-sticky-rail-side-right .window-spaces-sticky-rail {
+  left: auto;
+  right: 0;
+  padding: var(--size-2-2) var(--sticky-rail-edge-bleed, 0em) var(--size-2-2) 0;
+  border-right: none;
+  border-left: var(--border-width) solid var(--background-modifier-border);
+}
+
+/* When flushed against screen edge, trim visible Rail width by --size-2-2 and shift content toward the bezel */
+.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-flush-edge:not(.window-spaces-sticky-rail-side-right) .window-spaces-sticky-rail {
+  width: calc(var(--ribbon-width) - var(--size-2-2) + var(--sticky-rail-edge-bleed, 0em));
+  padding-right: var(--size-2-2);
+}
+
+.window-spaces-sticky-rail-panel-win.window-spaces-sticky-rail-flush-edge.window-spaces-sticky-rail-side-right .window-spaces-sticky-rail {
+  width: calc(var(--ribbon-width) - var(--size-2-2) + var(--sticky-rail-edge-bleed, 0em));
+  padding-left: var(--size-2-2);
+}
+
+/* When only Rail is shown (Side Panel closed & not auto-hidden), fill the window width and hide Rail's inner divider */
+body.is-popout-window.window-spaces-sticky-rail-panel-win:not(.window-spaces-sticky-panel-open):not(.window-spaces-sticky-collapsed) .window-spaces-sticky-rail {
+  width: 100%;
+  border-left: none;
+  border-right: none;
+}
+
+body.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-collapsed .window-spaces-sticky-rail {
+  width: 100%;
+  border: none;
+  background: color-mix(in srgb, var(--window-space-color, var(--interactive-accent)) 12%, var(--background-secondary));
+  cursor: pointer;
+}
+
+.window-spaces-sticky-collapsed .window-spaces-sticky-rail > * {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sticky-rail-pill-icon {
+  display: none;
+}
+
+/* Boundary-edge auto-hide pill: compact rounded square flush against the screen edge with a single expand chevron */
+body.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-collapsed-pill .window-spaces-sticky-rail,
+body.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-collapsed-pill.window-spaces-sticky-rail-flush-edge:not(.window-spaces-sticky-rail-side-right) .window-spaces-sticky-rail,
+body.is-popout-window.window-spaces-sticky-rail-panel-win.window-spaces-sticky-collapsed-pill.window-spaces-sticky-rail-flush-edge.window-spaces-sticky-rail-side-right .window-spaces-sticky-rail {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  justify-content: center;
+  align-items: center;
+  background: color-mix(in srgb, var(--window-space-color, var(--interactive-accent)) 14%, var(--background-secondary));
+  cursor: pointer;
+}
+
+body.is-popout-window.window-spaces-sticky-collapsed-pill .window-spaces-sticky-rail > *:not(.sticky-rail-pill-icon) {
+  display: none;
+}
+
+body.is-popout-window.window-spaces-sticky-collapsed-pill .window-spaces-sticky-rail > .sticky-rail-pill-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--window-space-color, var(--text-muted));
+  opacity: 1;
+  pointer-events: none;
+}
+
+.window-spaces-sticky-collapsed-pill .sticky-rail-pill-icon svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+/* Space Theme Visualization accents for Sticky Rail */
+body.has-window-space-color.has-space-accents-activity-bar .window-spaces-sticky-rail {
+  background: color-mix(in srgb, var(--window-space-color) 12%, var(--background-secondary));
+  border-color: color-mix(in srgb, var(--window-space-color) 35%, var(--background-modifier-border));
+}
+
+body.has-window-space-color.has-space-accents-activity-bar .window-spaces-sticky-rail .sticky-rail-sep {
+  background: color-mix(in srgb, var(--window-space-color) 35%, var(--background-modifier-border));
+}
+
+.sticky-rail-grip {
+  width: 100%;
+  height: var(--size-4-6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+  cursor: grab;
+  flex: none;
+}
+
+.sticky-rail-grip:active {
+  cursor: grabbing;
+}
+
+.window-spaces-sticky-rail-dragging .window-spaces-sticky-rail {
+  box-shadow: inset 0 0 0 var(--border-width) var(--window-space-color, var(--interactive-accent));
+  border-color: var(--window-space-color, var(--interactive-accent));
+}
+
+.window-spaces-sticky-rail-dragging .sticky-rail-grip {
+  color: var(--window-space-color, var(--interactive-accent));
+  cursor: grabbing;
+}
+
+.sticky-rail-sep {
+  width: calc(var(--ribbon-width) - var(--size-4-4));
+  height: var(--border-width);
+  background: var(--background-modifier-border);
+  margin: var(--size-2-1) 0;
+  flex: none;
+}
+
+.sticky-rail-spacer {
+  flex: 1;
+}
+
+.window-spaces-sticky-rail .clickable-icon {
+  -webkit-app-region: no-drag;
+  flex: 0 0 auto;
+  width: calc(var(--icon-l) + 2 * var(--size-2-3));
+  height: calc(var(--icon-l) + 2 * var(--size-2-2));
+  padding: var(--size-2-2) var(--size-2-3);
+  border: none;
+  border-radius: var(--clickable-icon-radius, var(--radius-s));
+  background: transparent;
+}
+
+.window-spaces-sticky-rail .clickable-icon:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--icon-color-hover, var(--text-normal));
+}
+
+.window-spaces-sticky-rail.window-spaces-sticky-rail .clickable-icon.is-active {
+  color: var(--tab-text-color-active, var(--text-normal));
+  background-color: var(--background-modifier-hover);
+  border: none;
+  box-shadow: none;
+}
+
+/* ---- Integrated Tab-Bar Controls (far right of Side Panel & Float View) ---- */
+body.is-popout-window .window-spaces-sticky-tab-controls,
+body.is-popout-window .window-spaces-sticky-tab-controls * {
+  -webkit-app-region: no-drag;
+  pointer-events: auto;
+}
+
+.window-spaces-sticky-tab-controls {
+  position: relative;
+  z-index: var(--layer-popover);
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-1);
+  margin-left: auto;
+  padding-left: var(--size-4-2);
+  flex: none;
+}
+
+.window-spaces-sticky-tab-controls .clickable-icon {
+  padding: var(--size-2-1);
+}
+
+.window-spaces-sticky-tab-controls .clickable-icon.is-active {
+  color: var(--window-space-color, var(--interactive-accent));
+}
+
+/* ---- Float View ---- */
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win .workspace-tabs.workspace-tabs .workspace-tab-header-container {
+  padding-right: var(--size-4-2);
+}
+
+.window-spaces-sticky-float-win .workspace-tab-header.is-active {
+  cursor: pointer;
+}
+
+/* In Stacked Tabs mode, enable pointer handling on the spacer for click-to-shade + drag + dblclick maximize */
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win .workspace-tabs.mod-stacked .workspace-tab-header-spacer {
+  -webkit-app-region: no-drag;
+  cursor: pointer;
+}
+
+.window-spaces-sticky-flash .workspace-tab-header-container {
+  background: var(--background-modifier-hover);
+  box-shadow: inset 0 0 0 var(--size-2-1) var(--window-space-color, var(--interactive-accent));
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-simplify .view-header {
+  display: none;
+}
+
+/* ---- Sticky Note Paper Tint (Space Frame Color or Per-Note Frontmatter Override) ---- */
+.window-spaces-sticky-float-win.has-sticky-note-tint {
+  --tab-container-background: color-mix(in srgb, var(--sticky-note-bg-color) 24%, var(--titlebar-background));
+  --tab-background-active: color-mix(in srgb, var(--sticky-note-bg-color) 16%, var(--background-primary));
+  --tab-stacked-header-bg: var(--tab-container-background);
+}
+
+body.theme-dark.window-spaces-sticky-float-win.has-sticky-note-tint {
+  --tab-container-background: color-mix(in srgb, var(--sticky-note-bg-color) 21%, var(--titlebar-background));
+  --tab-background-active: color-mix(in srgb, var(--sticky-note-bg-color) 13%, var(--background-primary));
+  --tab-stacked-header-bg: var(--tab-container-background);
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win.has-sticky-note-tint .workspace-tabs.mod-stacked .workspace-leaf,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win.has-sticky-note-tint .workspace-leaf-content,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win.has-sticky-note-tint .workspace-leaf-content .view-content,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win.has-sticky-note-tint .markdown-source-view,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win.has-sticky-note-tint .markdown-reading-view {
+  background-color: var(--tab-background-active);
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win.has-sticky-note-tint .workspace-tabs .workspace-tab-header-container {
+  background-color: var(--tab-container-background);
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win.has-sticky-note-tint .workspace-tab-header-container-inner,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win.has-sticky-note-tint .workspace-tab-header-spacer,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win.has-sticky-note-tint .workspace-tab-header-tab-list,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win.has-sticky-note-tint .workspace-tab-header-new-tab,
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win.has-sticky-note-tint .workspace-tab-header-container .workspace-tab-header:not(.is-active) {
+  background-color: transparent;
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win.has-sticky-note-tint .workspace-tabs.mod-stacked .workspace-tab-header:not(.is-active) {
+  background-color: var(--tab-container-background);
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-float-win.has-sticky-note-tint .workspace-tab-header-container .workspace-tab-header.is-active {
+  background-color: var(--tab-background-active);
+}
+
+/* ---- Shade (titlebar collapse) & Mini Icon ---- */
+body.is-popout-window.is-popout-window.window-spaces-sticky-shade .workspace-tab-container {
+  display: none;
+}
+
+.window-spaces-sticky-icon-badge {
+  display: none;
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-icon .workspace-split.mod-root,
+body.is-popout-window.is-popout-window.window-spaces-sticky-icon .workspace-tab-header-container {
+  display: none;
+}
+
+body.is-popout-window.is-popout-window.window-spaces-sticky-icon .window-spaces-sticky-icon-badge {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--background-secondary);
+  border: var(--border-width) solid var(--window-space-color, var(--interactive-accent));
+  color: var(--window-space-color, var(--interactive-accent));
+  cursor: pointer;
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+
+.window-spaces-sticky-icon-badge:hover {
+  background: var(--background-modifier-hover);
+}

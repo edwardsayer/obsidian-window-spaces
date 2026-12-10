@@ -2279,8 +2279,12 @@ export class WindowLayoutManager {
   private isStickyManagedWindow(win: Window | null | undefined): boolean {
     if (!win || win.closed) return false;
     if (this.plugin.stickySpace?.isStickyWindow(win)) return true;
-    const doc = win.document;
-    if (typeof doc?.getElementById === "function" && doc.getElementById("window-spaces-sticky-style")) {
+    const body = win.document?.body;
+    if (
+      body &&
+      (body.classList.contains("window-spaces-sticky-rail-panel-win") ||
+        body.classList.contains("window-spaces-sticky-float-win"))
+    ) {
       return true;
     }
     return false;
