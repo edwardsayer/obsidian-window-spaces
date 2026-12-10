@@ -3015,8 +3015,16 @@ export class WindowLayoutManager {
 
       // 【幾何立即套用】以差異校正視窗尺寸與位置（force=false），
       // 避免視窗已在目標位置時無謂強制呼叫 moveTo/resizeTo 觸發 OS 視窗重繪抖動。
+      // 同時提前套用 Space 標籤與側欄寬度／隱藏狀態，讓中央編輯區在 150ms 等待與
+      // 檔案載入前即一步到位，避免先窄後寬的兩階段跳動。
       if (targetWin) {
         this.restoreWindowGeometry(targetWin, layout.windowState, layout.includeGeometry, false);
+        this.setLayoutLabelForWindow(targetWin, layout.name, false);
+        this.plugin.activityBars?.prepareWindowForRestore(targetWin);
+        if (layout.hidden) {
+          this.applyHiddenStateAfterRestore(targetWin, layout.hidden);
+        }
+        this.plugin.activityBars?.renderWindow(targetWin, { allowDuringRestore: true });
       }
 
       await new Promise((resolve) => window.setTimeout(resolve, 150));
