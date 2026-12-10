@@ -1,4 +1,4 @@
-# Window Spaces — Obsidian 視窗工作空間管理外掛
+# Window Spaces — Obsidian 多視窗工作空間與置頂便利貼
 
 <div align="center">
 

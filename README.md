@@ -1,4 +1,4 @@
-# Window Spaces — Obsidian Plugin
+# Window Spaces — Multi-Window Workspaces & Sticky Notes for Obsidian
 
 <div align="center">
 

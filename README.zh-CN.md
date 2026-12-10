@@ -1,4 +1,4 @@
-# Window Spaces — Obsidian 窗口工作区管理插件
+# Window Spaces — Obsidian 多窗口工作空间与置顶便签
 
 <div align="center">
 
