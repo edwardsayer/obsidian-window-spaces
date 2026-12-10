@@ -1900,12 +1900,17 @@ body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column
 
 
 
-/* Popout 視窗頂層側欄固定寬度：不隨視窗縮放、最大化或分頁開關而等比例伸展，由中央內容欄位彈性吸收所有寬度變化 */
+/* Popout 視窗頂層側欄固定寬度：不隨視窗縮放、最大化或分頁開關而等比例伸展，由中央內容欄位彈性吸收所有寬度變化；
+   拖曳調整寬度期間（body.is-grabbing）解除 min/max 鎖定，讓 ResizeObserver 即時寫入新 --sidebar-width，放開後自動鎖定在新寬度。 */
 body.is-popout-window.is-popout-window .workspace-split.mod-root > .window-spaces-sidebar-column:not(.window-spaces-column-hidden) {
   flex-grow: 0;
   flex-shrink: 0;
   flex-basis: auto;
   width: var(--sidebar-width, 260px);
+  min-width: 180px;
+  max-width: 80vw;
+}
+body.is-popout-window.is-popout-window:not(.is-grabbing) .workspace-split.mod-root > .window-spaces-sidebar-column:not(.window-spaces-column-hidden) {
   min-width: clamp(180px, var(--sidebar-width, 260px), 80vw);
   max-width: clamp(180px, var(--sidebar-width, 260px), 80vw);
 }
@@ -1999,12 +2004,18 @@ body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-
 }
 
 /* 側欄 tab 不顯示關閉 (X) 按鈕，不顯示新增 tab (+)，也不顯示下拉選單箭頭 (tab-list) */
-body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header .workspace-tab-header-inner-close-button,
-body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-close-button {
+body.is-popout-window.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header .workspace-tab-header-inner-close-button,
+body.is-popout-window.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header:hover .workspace-tab-header-inner-close-button,
+body.is-popout-window.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header.is-active .workspace-tab-header-inner-close-button,
+body.is-popout-window.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-close-button {
   display: none;
+  width: 0;
+  padding: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
-body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-new-tab,
-body.is-popout-window.is-popout-window .workspace-split.mod-root .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-tab-list {
+body.is-popout-window.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-new-tab,
+body.is-popout-window.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-tab-list {
   display: none;
 }
 
