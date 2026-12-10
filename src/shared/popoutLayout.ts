@@ -325,27 +325,20 @@ function isSidebarColumnElement(columnEl: HTMLElement | null | undefined): boole
   return !!columnEl && columnEl.classList.contains("window-spaces-sidebar-column");
 }
 
-type ObsidianElementQuery = HTMLElement & {
-  find?: <T extends HTMLElement = HTMLElement>(selector: string) => T | null;
-  findAll?: <T extends HTMLElement = HTMLElement>(selector: string) => T[];
-};
-
 function findElement(root: HTMLElement, selector: string): HTMLElement | null {
-  const finder = (root as ObsidianElementQuery).find;
+  const finder: unknown = Reflect.get(root, "find");
   if (typeof finder === "function") {
-    return Reflect.apply(finder, root, [selector]);
+    return Reflect.apply(finder, root, [selector]) as HTMLElement | null;
   }
   return root.querySelector<HTMLElement>(selector);
 }
 
 function findElements(root: HTMLElement, selector: string): HTMLElement[] {
-  const finder = (root as ObsidianElementQuery).findAll;
+  const finder: unknown = Reflect.get(root, "findAll");
   if (typeof finder === "function") {
-    return Reflect.apply(finder, root, [selector]);
+    return Reflect.apply(finder, root, [selector]) as HTMLElement[];
   }
-  return typeof root.findAll === "function"
-    ? root.findAll(selector)
-    : Array.from(root.querySelectorAll<HTMLElement>(selector));
+  return Array.from(root.querySelectorAll<HTMLElement>(selector));
 }
 
 export class PopoutLayoutEngine {
