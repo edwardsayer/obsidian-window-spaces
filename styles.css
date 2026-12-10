@@ -1900,19 +1900,15 @@ body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column
 
 
 
-/* Popout 視窗頂層側欄固定寬度：不隨視窗縮放、最大化或分頁開關而等比例伸展，由中央內容欄位彈性吸收所有寬度變化；
-   拖曳調整寬度期間（body.is-grabbing）解除 min/max 鎖定，讓 ResizeObserver 即時寫入新 --sidebar-width，放開後自動鎖定在新寬度。 */
+/* Popout 視窗頂層側欄固定寬度：不隨視窗縮放、最大化或分頁開關而等比例伸展，由中央內容欄位彈性吸收所有寬度變化。
+   Obsidian 會在 mod-root 子欄寫入 inline style="flex-grow: ..."，因此這 3 條 flex 屬性需保留 !important 才能在不破壞原生 split 權重快照的前提下鎖定側欄。 */
 body.is-popout-window.is-popout-window .workspace-split.mod-root > .window-spaces-sidebar-column:not(.window-spaces-column-hidden) {
-  flex-grow: 0;
-  flex-shrink: 0;
-  flex-basis: auto;
+  flex-grow: 0 !important;
+  flex-shrink: 0 !important;
+  flex-basis: auto !important;
   width: var(--sidebar-width, 260px);
   min-width: 180px;
   max-width: 80vw;
-}
-body.is-popout-window.is-popout-window:not(.is-grabbing) .workspace-split.mod-root > .window-spaces-sidebar-column:not(.window-spaces-column-hidden) {
-  min-width: clamp(180px, var(--sidebar-width, 260px), 80vw);
-  max-width: clamp(180px, var(--sidebar-width, 260px), 80vw);
 }
 
 /* 頂層中央內容區域彈性填滿其餘空間 */
