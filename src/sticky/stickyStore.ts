@@ -148,6 +148,10 @@ function sanitizeRailSideState(raw: unknown): StickyRailSideState {
   const floatingId = typeof railRaw.floatingId === "string" && railRaw.floatingId.length > 0
     ? railRaw.floatingId
     : undefined;
+  const rawKnownIds = Array.isArray(railRaw.knownFloatingIds)
+    ? railRaw.knownFloatingIds.filter((id): id is string => typeof id === "string" && id.length > 0)
+    : [];
+  const knownFloatingIds = Array.from(new Set(floatingId ? [floatingId, ...rawKnownIds] : rawKnownIds)).slice(0, 12);
   return {
     offsetYRatio,
     displayId,
@@ -157,6 +161,7 @@ function sanitizeRailSideState(raw: unknown): StickyRailSideState {
     ...(activePanel ? { activePanel } : {}),
     ...(panelSplits ? { panelSplits } : {}),
     ...(floatingId ? { floatingId } : {}),
+    ...(knownFloatingIds.length > 0 ? { knownFloatingIds } : {}),
   };
 }
 

@@ -132,4 +132,42 @@ describe("loadSettings 開窗管道策略遷移", () => {
     expect(falsy.plugin.settings.nativePopoutPolicy).toBe("status-bar-only");
     expect(falsy.plugin.settings.urlPopoutPolicy).toBe("disabled");
   });
+
+  test("M6: loadData 回傳 null 但磁碟上已有非空 data.json（損毀／截斷）時備份並禁止覆寫", async () => {
+    const writtenBackups: Array<{ path: string; content: string }> = [];
+    const saveDataSpy = vi.fn().mockResolvedValue(undefined);
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const plugin = Object.assign(Object.create(WindowSpacesPlugin.prototype), {
+      manifest: { dir: ".obsidian/plugins/window-spaces" },
+      app: {
+        vault: {
+          adapter: {
+            exists: async (p: string) => p === ".obsidian/plugins/window-spaces/data.json",
+            read: async () => '{"spaces": [{"id": "truncated"',
+            write: async (p: string, content: string) => {
+              writtenBackups.push({ path: p, content });
+            },
+          },
+        },
+      },
+      loadData: async () => null,
+      saveData: saveDataSpy,
+    }) as WindowSpacesPlugin;
+
+    await plugin.loadSettings();
+
+    expect(writtenBackups.length).toBe(1);
+    expect(writtenBackups[0].path).toMatch(/^\.obsidian\/plugins\/window-spaces\/data\.json\.corrupted-\d+$/);
+    expect(writtenBackups[0].content).toBe('{"spaces": [{"id": "truncated"');
+    expect(saveDataSpy).not.toHaveBeenCalled();
+
+    // Subsequent saveSettings() calls remain blocked so corrupted data.json is never overwritten.
+    await plugin.saveSettings();
+    expect(saveDataSpy).not.toHaveBeenCalled();
+
+    consoleErrorSpy.mockRestore();
+    consoleWarnSpy.mockRestore();
+  });
 });

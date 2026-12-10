@@ -286,12 +286,13 @@ export class StickySpaceManager {
     }
     for (const s of this.store.findStickySpaces()) {
       if (s.sticky?.active) continue;
-      for (const fid of [s.sticky?.rail?.floatingId, s.sticky?.rightRail?.floatingId]) {
-        if (!fid) continue;
-        const orphanedRail = this.findWindowByFloatingId(fid);
-        if (orphanedRail && !this.getRailContextByWindow(orphanedRail)) {
-          this.deferredRailShowMap.get(orphanedRail)?.release(false);
-          orphanedRail.close();
+      for (const railState of [s.sticky?.rail, s.sticky?.rightRail]) {
+        for (const fid of this.getCandidateRailFloatingIds(railState)) {
+          const orphanedRail = this.findWindowByFloatingId(fid);
+          if (orphanedRail && !this.getRailContextByWindow(orphanedRail)) {
+            this.deferredRailShowMap.get(orphanedRail)?.release(false);
+            orphanedRail.close();
+          }
         }
       }
     }
@@ -332,12 +333,45 @@ export class StickySpaceManager {
     return this.host.isGlobalRouteViewsEnabled ? this.host.isGlobalRouteViewsEnabled() : true;
   }
 
+  private getCandidateRailFloatingIds(railState: StickyRailSideState | undefined): string[] {
+    if (!railState) return [];
+    const ids: string[] = [];
+    if (railState.floatingId) ids.push(railState.floatingId);
+    if (Array.isArray(railState.knownFloatingIds)) {
+      for (const id of railState.knownFloatingIds) {
+        if (id && !ids.includes(id)) ids.push(id);
+      }
+    }
+    return ids;
+  }
+
+  private recordRailFloatingId(railState: StickyRailSideState, fid: string): void {
+    railState.floatingId = fid;
+    const prev = Array.isArray(railState.knownFloatingIds) ? railState.knownFloatingIds : [];
+    railState.knownFloatingIds = Array.from(new Set([fid, ...prev])).slice(0, 12);
+  }
+
+  private matchStickyRailByFloatingId(
+    floatingId: string | null | undefined,
+  ): { space: WindowLayout; side: StickyRailSide } | null {
+    if (!floatingId) return null;
+    for (const s of this.store.findStickySpaces()) {
+      if (!s.sticky) continue;
+      if (this.getCandidateRailFloatingIds(s.sticky.rail).includes(floatingId)) {
+        return { space: s, side: "left" };
+      }
+      if (this.getCandidateRailFloatingIds(s.sticky.rightRail).includes(floatingId)) {
+        return { space: s, side: "right" };
+      }
+    }
+    return null;
+  }
+
   private isKnownStickyFloatingId(floatingId: string | null): boolean {
     if (!floatingId) return false;
+    if (this.matchStickyRailByFloatingId(floatingId)) return true;
     return this.store.findStickySpaces().some((s) => {
       if (!s.sticky) return false;
-      if (s.sticky.rail?.floatingId === floatingId) return true;
-      if (s.sticky.rightRail?.floatingId === floatingId) return true;
       return s.sticky.floats.some((f) => f.id === floatingId);
     });
   }
@@ -445,19 +479,11 @@ export class StickySpaceManager {
       return true;
     }
     const fid = floatingId ?? this.host.getWindowId(popoutWindow);
-    if (fid) {
-      for (const s of this.store.findStickySpaces()) {
-        if (s.sticky?.rail?.floatingId === fid) {
-          this.stickyWindows.add(popoutWindow);
-          this.prepareHiddenRailWindow(popoutWindow, "left", s);
-          return true;
-        }
-        if (s.sticky?.rightRail?.floatingId === fid) {
-          this.stickyWindows.add(popoutWindow);
-          this.prepareHiddenRailWindow(popoutWindow, "right", s);
-          return true;
-        }
-      }
+    const matchedRail = this.matchStickyRailByFloatingId(fid);
+    if (matchedRail) {
+      this.stickyWindows.add(popoutWindow);
+      this.prepareHiddenRailWindow(popoutWindow, matchedRail.side, matchedRail.space);
+      return true;
     }
     if (this.isKnownStickyFloatingId(fid)) {
       this.stickyWindows.add(popoutWindow);
@@ -533,8 +559,7 @@ export class StickySpaceManager {
       if (visibility[side]) {
         await this.openRailWindow(side);
       } else {
-        const disabledFid = this.getRailState(side).floatingId;
-        if (disabledFid) {
+        for (const disabledFid of this.getCandidateRailFloatingIds(this.getRailState(side))) {
           const orphan = this.findWindowByFloatingId(disabledFid);
           if (orphan) {
             this.deferredRailShowMap.get(orphan)?.release(false);
@@ -668,14 +693,35 @@ export class StickySpaceManager {
       const ribbonW = readRibbonWidth();
       ctx.railY = workArea.y + Math.round(Math.max(0, workArea.height - RAIL_HEIGHT_FALLBACK) * railState.offsetYRatio);
 
-      const reclaimedWin = railState.floatingId
-        ? this.findWindowByFloatingId(railState.floatingId)
-        : null;
+      const matchingRailWins: Array<{ fid: string; win: Window }> = [];
+      for (const candidateFid of this.getCandidateRailFloatingIds(railState)) {
+        const found = this.findWindowByFloatingId(candidateFid);
+        if (found && !matchingRailWins.some((entry) => entry.win === found)) {
+          matchingRailWins.push({ fid: candidateFid, win: found });
+        }
+      }
+      let reclaimedEntry = matchingRailWins[0] ?? null;
+      for (const extra of matchingRailWins.slice(1)) {
+        this.deferredRailShowMap.get(extra.win)?.release(false);
+        extra.win.close();
+      }
+      if (!reclaimedEntry) {
+        const expectedTypes = new Set(ctx.items.map((item) => item.viewType));
+        const structuralWin = this.findUnclaimedOrphanRailWindow(side, expectedTypes, workArea);
+        if (structuralWin) {
+          const fid = this.host.getWindowId(structuralWin) ?? "";
+          reclaimedEntry = { fid, win: structuralWin };
+        }
+      }
+      const reclaimedWin = reclaimedEntry?.win ?? null;
 
       let targetWin: Window;
       let openedLeafForMount: WorkspaceLeaf | null = null;
-      if (reclaimedWin) {
+      if (reclaimedWin && reclaimedEntry) {
         targetWin = reclaimedWin;
+        if (reclaimedEntry.fid) {
+          this.recordRailFloatingId(railState, reclaimedEntry.fid);
+        }
         this.stickyWindows.add(targetWin);
         ctx.win = targetWin;
         ctx.bw = this.deferredRailShowMap.get(targetWin)?.realBw ?? getBrowserWindow(targetWin);
@@ -702,7 +748,7 @@ export class StickySpaceManager {
         ctx.bw = this.deferredRailShowMap.get(targetWin)?.realBw ?? getBrowserWindow(targetWin);
         const railFid = this.host.getWindowId(targetWin);
         if (railFid) {
-          railState.floatingId = railFid;
+          this.recordRailFloatingId(railState, railFid);
         }
       }
 
@@ -799,8 +845,15 @@ export class StickySpaceManager {
   }
 
   /**
-   * Called when Obsidian is closing: snapshots live Sticky state (active: true) and locks
-   * per-window beforeunload handlers so individual popout closes do not overwrite saved floats.
+   * Called when Obsidian is closing or reloading: locks per-window beforeunload
+   * handlers and cancels pending debounced saves so individual popout closes do
+   * not overwrite saved floats or truncate `data.json` mid-reload.
+   *
+   * NOTE: Never trigger an un-awaited async `saveData()` inside `beforeunload` —
+   * during "Reload app without saving", Electron tears down the renderer mid-write
+   * and can truncate `data.json` to an unparseable file. Sticky `active`,
+   * `floatingId`, and float states are already persisted eagerly during normal
+   * lifecycle transitions.
    */
   prepareAppQuit(): void {
     if (this.isAppQuitting) return;
@@ -808,23 +861,6 @@ export class StickySpaceManager {
     if (this.saveTimer !== null) {
       window.clearTimeout(this.saveTimer);
       this.saveTimer = null;
-    }
-    if (this.activeLayout && this.isOpen()) {
-      this.state.active = true;
-      this.syncRailStatesBeforePersist();
-      if (this.activeLayout.autoSave) {
-        this.state.floats = this.snapshotLiveFloats();
-        void this.store.saveSpace(this.activeLayout, this.state);
-      } else {
-        const persisted = sanitizeStickyLayoutData(this.activeLayout.sticky);
-        persisted.active = true;
-        persisted.rail.floatingId = this.state.rail.floatingId;
-        if (this.state.rightRail?.floatingId) {
-          persisted.rightRail = persisted.rightRail ?? createDefaultStickyRailSideState();
-          persisted.rightRail.floatingId = this.state.rightRail.floatingId;
-        }
-        void this.store.saveSpace(this.activeLayout, persisted);
-      }
     }
   }
 
@@ -921,6 +957,45 @@ export class StickySpaceManager {
       this.updateFloatMetadata(rec);
       this.applySavedFloatCollapse(rec, saved);
     }
+  }
+
+  private findUnclaimedOrphanRailWindow(
+    side: StickyRailSide,
+    expectedViewTypes: Set<string>,
+    workArea: StickyRect,
+  ): Window | null {
+    if (expectedViewTypes.size === 0) return null;
+    const leavesByWin = new Map<Window, string[]>();
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const win = getLeafWindow(leaf);
+      if (!win || win === window || win.closed) return;
+      if (win === this.rails.left.win || win === this.rails.right.win) return;
+      if (this.floats.some((f) => f.win === win)) return;
+      const vt = leaf.getViewState?.()?.type ?? "";
+      const list = leavesByWin.get(win) ?? [];
+      list.push(vt);
+      leavesByWin.set(win, list);
+    });
+
+    for (const [win, viewTypes] of leavesByWin.entries()) {
+      if (viewTypes.length === 0) continue;
+      // Normal Space popouts have an activity bar; never hijack them.
+      if (win.document?.querySelector(".window-spaces-activity-bar")) continue;
+      // Every leaf must belong to this rail side's configured sidebar views (no document/editor tabs).
+      if (!viewTypes.every((vt) => vt.length > 0 && expectedViewTypes.has(vt) && !isStickyDocumentViewType(vt))) {
+        continue;
+      }
+      const bw = getBrowserWindow(win);
+      const bounds = bw?.getBounds?.();
+      if (!bounds) continue;
+      const nearEdge = side === "right"
+        ? bounds.x + bounds.width >= workArea.x + workArea.width - 80
+        : bounds.x <= workArea.x + 80;
+      if (nearEdge) {
+        return win;
+      }
+    }
+    return null;
   }
 
   private findWindowByFloatingId(floatingId: string): Window | null {

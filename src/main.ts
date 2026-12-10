@@ -94,6 +94,8 @@ export default class WindowSpacesPlugin extends Plugin {
   stickySpace?: StickySpaceManager;
   private displayChangesCleanup: (() => void) | null = null;
   private startupReconcileDone = false;
+  /** True when `data.json` existed on disk but could not be parsed; blocks destructive overwrites. */
+  private settingsLoadFailed = false;
 
   /** 本外掛專屬 Space 啟動的開窗意圖（由 manager.openNewPopoutWindow 設定）。 */
   private dedicatedSpacePopoutPending = false;
@@ -271,12 +273,48 @@ export default class WindowSpacesPlugin extends Plugin {
   }
 
   async loadSettings() {
+    this.settingsLoadFailed = false;
     const savedSettings = (await this.loadData()) as
       | Partial<WindowSettings>
       | null;
+
+    // Guard against overwriting an existing corrupted/truncated data.json with
+    // factory defaults when Obsidian's loadData() returns null on JSON parse failure.
+    if (savedSettings === null) {
+      const adapter = this.app?.vault?.adapter;
+      const pluginDir = this.manifest?.dir;
+      if (adapter && pluginDir && typeof adapter.exists === "function" && typeof adapter.read === "function") {
+        const dataPath = `${pluginDir}/data.json`;
+        try {
+          if (await adapter.exists(dataPath)) {
+            const raw = await adapter.read(dataPath);
+            if (typeof raw === "string" && raw.trim().length > 0) {
+              this.settingsLoadFailed = true;
+              const backupPath = `${pluginDir}/data.json.corrupted-${Date.now()}`;
+              if (typeof adapter.write === "function") {
+                await adapter.write(backupPath, raw);
+              }
+              console.error(
+                `[WindowSpaces] Existing data.json could not be parsed; backed up to ${backupPath} and paused saves to prevent data loss.`
+              );
+              new Notice(
+                "Window Spaces: data.json appears corrupted. A backup was saved and auto-save is paused to prevent data loss.",
+                10000
+              );
+              this.settings = createDefaultSettings();
+              return;
+            }
+          }
+        } catch (err) {
+          console.warn("[WindowSpaces] Unable to inspect existing data.json:", err);
+        }
+      }
+    }
+
     // Build a detached default object so editing a newly-created settings list
     // cannot mutate the module-level factory defaults used by Reset Settings.
     this.settings = Object.assign(createDefaultSettings(), savedSettings);
+    let needsSave = false;
 
     // Version 1 used 3px as the default frame inset. Migrate that legacy
     // default to Obsidian's native 1px accent-border thickness once, while
@@ -286,27 +324,27 @@ export default class WindowSpacesPlugin extends Plugin {
         this.settings.defaultBorderInset = 1;
       }
       this.settings.visualDefaultsVersion = 1;
-      await this.saveSettings();
+      needsSave = true;
     }
 
     // "layout" was the old built-in fallback. Migrate that legacy default so
     // icon-less Spaces now use the neutral square icon.
     if (savedSettings?.defaultIcon === "layout") {
       this.settings.defaultIcon = DEFAULT_SPACE_ICON;
-      await this.saveSettings();
+      needsSave = true;
     }
 
     // 將舊版「預設關閉」的狀態列設定遷移為新版預設開啟；之後尊重使用者的手動選擇。
     if (this.settings.layoutStatusBarDefaultApplied !== true) {
       this.settings.showLayoutStatusBar = true;
       this.settings.layoutStatusBarDefaultApplied = true;
-      await this.saveSettings();
+      needsSave = true;
     }
 
     // 預設啟用 URL popout 停用功能；舊版未設定也啟用
     if (this.settings.disableOnUrlPopouts === undefined) {
       this.settings.disableOnUrlPopouts = true;
-      await this.saveSettings();
+      needsSave = true;
     }
 
     // 遷移或初始化開窗管道策略。必須以「實際持久化的資料」判定缺鍵：
@@ -316,22 +354,30 @@ export default class WindowSpacesPlugin extends Plugin {
     // 原本的 falsy 語意（null 視為缺鍵）。
     if (!savedSettings || !savedSettings.nativePopoutPolicy) {
       this.settings.nativePopoutPolicy = "status-bar-only";
-      await this.saveSettings();
+      needsSave = true;
     }
     if (!savedSettings || !savedSettings.urlPopoutPolicy) {
       this.settings.urlPopoutPolicy =
         savedSettings?.disableOnUrlPopouts === false ? "full" : "disabled";
-      await this.saveSettings();
+      needsSave = true;
     }
 
     // 處理舊版本數據遷移
     if (!this.settings.version) {
       this.settings.version = DEFAULT_SETTINGS.version;
+      needsSave = true;
+    }
+
+    if (needsSave) {
       await this.saveSettings();
     }
   }
 
   async saveSettings() {
+    if (this.settingsLoadFailed) {
+      console.warn("[WindowSpaces] Skipping saveSettings() because initial data.json failed to parse.");
+      return;
+    }
     await this.saveData(this.settings);
   }
 

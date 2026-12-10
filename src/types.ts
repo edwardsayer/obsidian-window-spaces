@@ -41,6 +41,7 @@ export interface StickyRailSideState {
   activePanel?: string;
   panelSplits?: StickyPanelSplitGroup[];
   floatingId?: string;
+  knownFloatingIds?: string[];
 }
 
 export interface StickySpaceLayoutData {
