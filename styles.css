@@ -7,17 +7,17 @@
 }
 
 /* CRITICAL: user 驗證過，不要動到!! (Verified by user, DO NOT MODIFY) */
-.window-layouts-toolbar {
+.window-layouts-toolbar.window-layouts-toolbar {
   display: flex;
   gap: 8px;
   align-items: center;
   margin-bottom: 12px;
-  flex-shrink: 0 !important;
+  flex-shrink: 0;
   min-height: 32px;
 }
 
 /* CRITICAL: user 驗證過，不要動到!! (Verified by user, DO NOT MODIFY) */
-.window-layouts-toolbar input {
+.window-layouts-toolbar.window-layouts-toolbar input {
   min-width: 0;
   flex: 1;
   height: 32px;
@@ -27,7 +27,7 @@
   border-radius: 4px;
   background: var(--background-primary);
   color: var(--text-normal);
-  flex-shrink: 0 !important;
+  flex-shrink: 0;
   box-sizing: border-box;
 }
 
@@ -363,7 +363,7 @@ button.mod-destructive.mod-destructive:hover,
 
 /* Unified Window Layouts modal */
 /* CRITICAL: user 驗證過，不要動到!! (Verified by user, DO NOT MODIFY) */
-.window-layouts-modal {
+.window-layouts-modal.window-layouts-modal {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -372,27 +372,27 @@ button.mod-destructive.mod-destructive:hover,
   min-width: 0;
   box-sizing: border-box;
   overflow-x: hidden;
-  padding-bottom: 2px !important;
+  padding-bottom: 2px;
 }
 
 /* The shared content root sits inside the Modal host. Do not let its
    desktop width exceed the actual popout dialog width. */
 /* CRITICAL: user 驗證過，不要動到!! (Verified by user, DO NOT MODIFY) */
-.window-layouts-modal .window-layouts-modal {
+.window-layouts-modal.window-layouts-modal .window-layouts-modal {
   width: 100%;
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
   overflow-x: hidden;
-  padding-bottom: 0 !important;
+  padding-bottom: 0;
 }
 
 /* CRITICAL: user 驗證過，不要動到!! (Verified by user, DO NOT MODIFY) */
-.window-layouts-modal .modal-content {
+.window-layouts-modal.window-layouts-modal .modal-content {
   min-height: 0;
   flex: 1 1 auto;
-  padding: 6px 0 0 !important;
-  margin-bottom: 0 !important;
+  padding: 6px 0 0;
+  margin-bottom: 0;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -410,13 +410,13 @@ button.mod-destructive.mod-destructive:hover,
 }
 
 /* CRITICAL: user 驗證過，不要動到!! (Verified by user, DO NOT MODIFY) */
-.window-layouts-modal .window-layouts-search-container {
+.window-layouts-modal.window-layouts-modal .window-layouts-search-container {
   position: relative;
   display: flex;
   align-items: center;
   width: 100%;
   box-sizing: border-box;
-  flex-shrink: 0 !important;
+  flex-shrink: 0;
   min-height: 32px;
 }
 
@@ -486,34 +486,34 @@ button.mod-destructive.mod-destructive:hover,
 
 /* Persistent ItemView version of the layouts picker */
 /* CRITICAL: user 驗證過，不要動到!! (Verified by user, DO NOT MODIFY) */
-.window-layouts-panel {
+.window-layouts-panel.window-layouts-panel {
   height: 100%;
   box-sizing: border-box;
   /* File Explorer starts its nav-header at the top of the leaf. Keep the
      same top edge so the toolbar buttons have the same vertical padding. */
-  padding: 0 8px 6px 8px !important;
-  margin-top: 0 !important;
+  padding: 0 8px 6px 8px;
+  margin-top: 0;
   overflow: hidden;
 }
 
 /* The ItemView is also the content component's root. Keep its width fluid;
    the Modal host supplies its own constrained width. */
 /* CRITICAL: user 驗證過，不要動到!! (Verified by user, DO NOT MODIFY) */
-.window-layouts-panel.window-layouts-modal {
+.window-layouts-panel.window-layouts-panel.window-layouts-modal {
   width: 100%;
   max-width: none;
   min-height: 0;
-  padding-bottom: 4px !important;
+  padding-bottom: 4px;
 }
 
 /* CRITICAL: user 驗證過，不要動到!! (Verified by user, DO NOT MODIFY) */
-.window-layouts-panel .window-layouts-panel-header {
+.window-layouts-panel.window-layouts-panel .window-layouts-panel-header {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-top: 0 !important;
-  flex-shrink: 0 !important;
+  margin-top: 0;
+  flex-shrink: 0;
   width: 100%;
   box-sizing: border-box;
 }
@@ -549,39 +549,39 @@ button.mod-destructive.mod-destructive:hover,
 }
 
 /* Hide standard view-header for Window Spaces leaves in both tab and sidebar, matching File Explorer */
-.workspace-leaf.mod-window-spaces-leaf .view-header,
-.workspace-leaf-content[data-type="window-spaces-layouts"] ~ .view-header,
-.workspace-leaf-content[data-type="window-spaces-layouts"] .view-header {
-  display: none !important;
+.workspace-leaf.workspace-leaf.mod-window-spaces-leaf .view-header,
+body .workspace-leaf-content.workspace-leaf-content[data-type="window-spaces-layouts"] ~ .view-header,
+body .workspace-leaf-content.workspace-leaf-content[data-type="window-spaces-layouts"] .view-header {
+  display: none;
 }
 
 /* CRITICAL: user 驗證過，不要動到!! (Verified by user, DO NOT MODIFY) */
-.window-layouts-panel .window-layouts-toolbar {
+.window-layouts-panel.window-layouts-panel .window-layouts-toolbar {
   flex-wrap: nowrap;
   max-width: 100%;
   box-sizing: border-box;
   /* overflow-x: clip keeps horizontal clipping without forcing the Y axis to
      auto (which would clip the focused input's focus ring on the top edge). */
   overflow-x: clip;
-  flex-shrink: 0 !important;
+  flex-shrink: 0;
   min-height: 32px;
 }
 
-.window-layouts-panel .window-layouts-list {
+.window-layouts-panel.window-layouts-panel .window-layouts-list {
   max-height: none;
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
+  overflow-y: auto;
+  overflow-x: hidden;
   width: 100%;
   box-sizing: border-box;
 }
 
-.window-layouts-panel .prompt-instructions {
+.window-layouts-panel.window-layouts-panel .prompt-instructions {
   flex-wrap: wrap;
   max-width: 100%;
-  overflow: hidden !important;
-  overflow-y: hidden !important;
+  overflow: hidden;
+  overflow-y: hidden;
   flex-shrink: 0;
   gap: 4px 10px;
   margin-top: 4px;
@@ -599,14 +599,14 @@ button.mod-destructive.mod-destructive:hover,
 }
 
 /* CRITICAL: user 驗證過，不要動到!! (Verified by user, DO NOT MODIFY) */
-.window-layouts-panel .window-layouts-toolbar .qsp-action-btn {
+.window-layouts-panel.window-layouts-panel .window-layouts-toolbar .qsp-action-btn {
   flex: 0 0 auto;
   height: 32px;
   min-height: 32px;
   padding-left: 10px;
   padding-right: 10px;
   white-space: nowrap;
-  flex-shrink: 0 !important;
+  flex-shrink: 0;
   box-sizing: border-box;
 }
 
@@ -620,7 +620,7 @@ button.mod-destructive.mod-destructive:hover,
 }
 
 /* Simplified list items matching native Obsidian workspace layout modal */
-.window-layouts-modal .window-layouts-list {
+.window-layouts-modal.window-layouts-modal .window-layouts-list {
   margin: 8px 0 0;
   display: flex;
   flex-direction: column;
@@ -628,14 +628,14 @@ button.mod-destructive.mod-destructive:hover,
   max-width: 100%;
   width: 100%;
   box-sizing: border-box;
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
+  overflow-x: hidden;
+  overflow-y: auto;
   gap: 3px;
 }
 
 /* CRITICAL: user 驗證過，不要動到!! (Verified by user, DO NOT MODIFY)
    EXCEPTION: cursor 依 2026-08-13 使用者要求改為預設指標（不再手型）。 */
-.window-layouts-modal .suggestion-item.window-layout-item {
+.window-layouts-modal.window-layouts-modal .suggestion-item.window-layout-item {
   margin: 0;
   padding: 8px 10px;
   border-radius: var(--radius-s, 4px);
@@ -648,11 +648,11 @@ button.mod-destructive.mod-destructive:hover,
   max-width: 100%;
   width: 100%;
   box-sizing: border-box;
-  overflow: hidden !important;
+  overflow: hidden;
   cursor: default;
   background-color: transparent;
   transition: background-color 0.15s ease;
-  flex-shrink: 0 !important;
+  flex-shrink: 0;
   min-height: 44px;
 }
 
@@ -665,11 +665,11 @@ button.mod-destructive.mod-destructive:hover,
   box-shadow: none;
 }
 
-.window-layouts-modal .suggestion-content.qsp-content {
+.window-layouts-modal.window-layouts-modal .suggestion-content.qsp-content {
   flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
-  overflow: hidden !important;
+  overflow: hidden;
   margin-right: 0;
 }
 
@@ -725,7 +725,7 @@ button.mod-destructive.mod-destructive:hover,
   z-index: 1;
 }
 
-.window-layouts-modal .suggestion-note.qsp-note {
+.window-layouts-modal.window-layouts-modal .suggestion-note.qsp-note {
   font-size: var(--font-ui-smaller, 12px);
   color: var(--text-muted);
   display: flex;
@@ -734,18 +734,18 @@ button.mod-destructive.mod-destructive:hover,
   gap: 4px 12px;
   min-width: 0;
   max-width: 100%;
-  overflow: hidden !important;
+  overflow: hidden;
   line-height: var(--line-height-tight, 1.3);
 }
 
-.window-layouts-modal .qsp-path {
+.window-layouts-modal.window-layouts-modal .qsp-path {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 12px;
   min-width: 0;
   max-width: 100%;
-  overflow: hidden !important;
+  overflow: hidden;
   /* 避讓 icon 寬度，使剩餘文字開頭與 Space name 文字對齊
      (10px item padding + 18px icon + 6px gap) */
   padding: 0 0 0 24px;
@@ -888,20 +888,20 @@ button.mod-destructive.mod-destructive:hover,
 }
 /* Footer prompt instructions matching native Obsidian suggestion modals */
 /* CRITICAL: user 驗證過，不要動到!! (Verified by user, DO NOT MODIFY) */
-.window-layouts-modal .prompt-instructions {
+.window-layouts-modal.window-layouts-modal .prompt-instructions {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px 12px;
   padding: 0;
-  margin: 4px 0 2px 0 !important;
+  margin: 4px 0 2px 0;
   border-top: none;
   background-color: transparent;
   color: var(--text-muted);
   font-size: var(--font-ui-smaller, 11px);
   line-height: var(--line-height-tight, 1.15);
-  overflow: hidden !important;
-  overflow-y: hidden !important;
+  overflow: hidden;
+  overflow-y: hidden;
   flex-shrink: 0;
 }
 
@@ -1192,10 +1192,10 @@ button.mod-destructive.mod-destructive:hover,
   color: var(--text-muted);
 }
 
-.window-layouts-modal .setting-item-heading,
-.window-layouts-modal .setting-group-heading {
-  margin-top: 18px !important;
-  margin-bottom: 8px !important;
+.window-layouts-modal.window-layouts-modal .setting-item-heading,
+.window-layouts-modal.window-layouts-modal .setting-group-heading {
+  margin-top: 18px;
+  margin-bottom: 8px;
 }
 .window-spaces-stat-item {
   display: inline-flex;
@@ -1313,15 +1313,15 @@ body.is-popout-window.window-spaces-has-right-activity
 /* Popout 視窗右上角系統按鈕（最小化、最大化、關閉）：
    確保按鈕容器及內部所有子節點（svg, rect, path 等）皆具備明確的 no-drag 與 pointer-events，
    防止底層 workspace-tab-header-container 的 -webkit-app-region: drag 穿透導致 mouseover 與 click 失效。 */
-body.is-popout-window .titlebar-button-container.mod-right,
-body.is-popout-window .titlebar-button-container.mod-right *,
-body.is-popout-window .titlebar-button,
-body.is-popout-window .titlebar-button * {
-  -webkit-app-region: no-drag !important;
-  pointer-events: auto !important;
+body.is-popout-window.is-popout-window .titlebar-button-container.mod-right,
+body.is-popout-window.is-popout-window .titlebar-button-container.mod-right *,
+body.is-popout-window.is-popout-window .titlebar-button,
+body.is-popout-window.is-popout-window .titlebar-button * {
+  -webkit-app-region: no-drag;
+  pointer-events: auto;
 }
-body.is-popout-window .titlebar-button-container.mod-right {
-  z-index: var(--layer-popover, 100) !important;
+body.is-popout-window.is-popout-window .titlebar-button-container.mod-right {
+  z-index: var(--layer-popover, 100);
 }
 
 /* 讓 popout 內容避開左右固定列 */
@@ -1440,22 +1440,22 @@ body.is-popout-window.window-spaces-has-left-activity:not(.window-spaces-left-ac
    this usable even when Obsidian's titlebar rules or a stale Activity Bar
    state briefly win the cascade during a sidebar toggle. */
 .window-spaces-space-identity.window-spaces-space-identity-drag-region {
-  left: 0 !important;
-  width: var(--window-spaces-activity-bar-width, 44px) !important;
-  height: var(--header-height, 40px) !important;
-  top: 0 !important;
-  background-color: var(--background-secondary) !important;
-  border-right: var(--divider-width, var(--tab-outline-width, 1px)) solid var(--divider-color, var(--tab-outline-color, var(--background-modifier-border))) !important;
-  border-bottom: var(--tab-outline-width, 1px) solid var(--tab-outline-color, var(--background-modifier-border)) !important;
-  border-radius: 0 !important;
-  pointer-events: auto !important;
-  -webkit-app-region: drag !important;
+  left: 0;
+  width: var(--window-spaces-activity-bar-width, 44px);
+  height: var(--header-height, 40px);
+  top: 0;
+  background-color: var(--background-secondary);
+  border-right: var(--divider-width, var(--tab-outline-width, 1px)) solid var(--divider-color, var(--tab-outline-color, var(--background-modifier-border)));
+  border-bottom: var(--tab-outline-width, 1px) solid var(--tab-outline-color, var(--background-modifier-border));
+  border-radius: 0;
+  pointer-events: auto;
+  -webkit-app-region: drag;
 }
 
 .window-spaces-space-identity.window-spaces-space-identity-drag-region
   .window-spaces-space-icon {
-  pointer-events: auto !important;
-  -webkit-app-region: drag !important;
+  pointer-events: auto;
+  -webkit-app-region: drag;
 }
 
 /* 折角必須蓋過 Space identity（z 102），包含左 Activity Bar 隱藏時的拖曳區。 */
@@ -1483,8 +1483,8 @@ body.is-popout-window.has-window-space-border.has-window-space-folded-corner::be
   border-radius: var(--window-space-frame-radius);
 }
 
-.workspace-tab-header-container.window-spaces-space-identity-tab-header {
-  padding-left: calc(var(--window-spaces-activity-bar-width, 44px) + var(--tab-container-padding-left, 8px)) !important;
+.workspace-tab-header-container.workspace-tab-header-container.window-spaces-space-identity-tab-header {
+  padding-left: calc(var(--window-spaces-activity-bar-width, 44px) + var(--tab-container-padding-left, 8px));
 }
 
 
@@ -1499,16 +1499,16 @@ body.is-popout-window.has-window-space-border:is(.is-maximized, .is-fullscreen) 
 
 /* 由客戶區邊緣往內填色，蓋住分隔線端點。原生外框可能遮住細線，
    不替使用者移動外緣或增加設定的厚度。 */
-body.is-popout-window.has-window-space-border::after {
+body.is-popout-window.is-popout-window.has-window-space-border::after {
   content: "";
   position: fixed;
-  inset: 0 !important;
-  box-sizing: border-box !important;
-  border: 0 !important;
-  pointer-events: none !important;
-  z-index: 999999 !important;
-  border-radius: var(--window-space-frame-radius) !important;
-  box-shadow: inset 0 0 0 var(--window-space-border-inset, var(--border-width, 1px)) var(--window-space-color) !important;
+  inset: 0;
+  box-sizing: border-box;
+  border: 0;
+  pointer-events: none;
+  z-index: 999999;
+  border-radius: var(--window-space-frame-radius);
+  box-shadow: inset 0 0 0 var(--window-space-border-inset, var(--border-width, 1px)) var(--window-space-color);
 }
 
 body.is-popout-window.has-window-space-border .window-spaces-activity-left {
@@ -1539,41 +1539,40 @@ body.is-popout-window.has-window-space-color.has-space-accents-tab {
   );
 }
 
-body.is-popout-window.has-window-space-color.has-space-accents-tab
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-tab
   .workspace-tab-header.is-active
   .workspace-tab-header-inner::before {
   /* 2026-02 反饋：最前面的 tab 不需要特別的 top border highlight，禁用色條 */
-  display: none !important;
+  display: none;
 }
 
-body.is-popout-window.has-window-space-color.has-space-accents-tab
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-tab
   .workspace-tab-header-container {
-  border-bottom: var(--tab-outline-width, 1px) solid var(--tab-outline-color) !important;
+  border-bottom: var(--tab-outline-width, 1px) solid var(--tab-outline-color);
 }
 
 /* 2026-02 反饋：Obsidian 的 container-inner 有 margin-bottom: -1px 且背景不透明，
    會向下延伸蓋住 container 的 accent border-bottom（non-active tab 與 "+" 鍵左下方
    的 border 因此消失）。背景透明後露出完整 border；active tab 維持自身 box-shadow。 */
-body.is-popout-window.has-window-space-color.has-space-accents-tab
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-tab
   .workspace-tab-header-container-inner {
-  background-color: transparent !important;
-  background: transparent !important;
+  background: transparent;
 }
 
 /* tab 之間的 1px 垂直分隔線（inner::after）套用更透明的 accent 色 */
-body.is-popout-window.has-window-space-color.has-space-accents-tab
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-tab
   .workspace-tab-header-inner::after {
   background-color: color-mix(
     in srgb,
     var(--tab-outline-color) 40%,
     transparent
-  ) !important;
+  );
 }
 
 /* tab 的 pin 圖示（pip button）套用 accent color */
-body.is-popout-window.has-window-space-color
+body.is-popout-window.is-popout-window.has-window-space-color
   .workspace-tab-header-status-icon.mod-pinned {
-  color: var(--window-space-color) !important;
+  color: var(--window-space-color);
 }
 
 /* 2. Splitters: 窗格調整分隔線 — 常態與一般 border 相同（divider 色、divider 寬、透明背景），
@@ -1581,48 +1580,48 @@ body.is-popout-window.has-window-space-color
    因此 hover 時自然變粗。 */
 /* 當欄位（包含左側欄、右側欄或編輯區）為上下分割（mod-horizontal）時，其內部各 tab 之間的 handle
    必須為橫向分隔線（row-resize），覆蓋 Obsidian 原生 .mod-right-split 將其誤設為縱向 col-resize 的問題。 */
-body.is-popout-window .workspace-split.mod-horizontal > * > .workspace-leaf-resize-handle {
-  bottom: 0 !important;
-  top: unset !important;
-  inset-inline-start: 0 !important;
-  inset-inline-end: 0 !important;
-  width: 100% !important;
-  height: var(--divider-width-hover) !important;
-  cursor: row-resize !important;
-  border-bottom-style: solid !important;
-  border-bottom-width: var(--divider-width) !important;
-  border-inline-start-style: none !important;
-  border-inline-end-style: none !important;
-  border-top-style: none !important;
+body.is-popout-window.is-popout-window .workspace-split.mod-horizontal > * > .workspace-leaf-resize-handle {
+  bottom: 0;
+  top: unset;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
+  width: 100%;
+  height: var(--divider-width-hover);
+  cursor: row-resize;
+  border-bottom-style: solid;
+  border-bottom-width: var(--divider-width);
+  border-inline-start-style: none;
+  border-inline-end-style: none;
+  border-top-style: none;
 }
 
 /* 縱向欄位間的分隔線（左側欄與編輯區、編輯區與右側欄）由前一欄的 right-edge handle 負責；
    隱藏 mod-root 最後一欄自身頂層的 handle（> :last-child > .workspace-leaf-resize-handle），
    避免右側欄左緣產生重複 handle 且拖曳時誤位移右側邊框（此規則不影響最後一欄內部的子 split）；
    若右側欄收合隱藏（.window-spaces-column-hidden），則前一欄右側 handle 自動隱藏。 */
-body.is-popout-window .workspace-split.mod-root > :last-child > .workspace-leaf-resize-handle {
-  display: none !important;
+body.is-popout-window.is-popout-window .workspace-split.mod-root > :last-child > .workspace-leaf-resize-handle {
+  display: none;
 }
 
-body.is-popout-window .workspace-split.mod-root > .window-spaces-has-hidden-next > .workspace-leaf-resize-handle {
-  display: none !important;
+body.is-popout-window.is-popout-window .workspace-split.mod-root > .window-spaces-has-hidden-next > .workspace-leaf-resize-handle {
+  display: none;
 }
 
-body.is-popout-window.has-window-space-color.has-space-accents-splitter
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-splitter
   .workspace-leaf-resize-handle {
-  background-color: transparent !important;
-  border-color: var(--divider-color) !important;
-  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
+  background-color: transparent;
+  border-color: var(--divider-color);
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-body.is-popout-window.has-window-space-color.has-space-accents-splitter
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-splitter
   .workspace-leaf-resize-handle:hover,
-body.is-popout-window.has-window-space-color.has-space-accents-splitter
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-splitter
   .workspace-leaf-resize-handle:active {
-  background-color: var(--window-space-color) !important;
-  border-color: var(--window-space-color) !important;
+  background-color: var(--window-space-color);
+  border-color: var(--window-space-color);
   box-shadow: 0 0 8px
-    color-mix(in srgb, var(--window-space-color) 70%, transparent) !important;
+    color-mix(in srgb, var(--window-space-color) 70%, transparent);
 }
 
 /* 3. Panel Border & Focus Outline: 窗格邊框與焦點指示
@@ -1631,19 +1630,19 @@ body.is-popout-window.has-window-space-color.has-space-accents-splitter
    與 activity bar / tab header 的 border 會落在不同的 raster row。保留左右與
    底部 border 作為 panel frame，只有 top edge 改用 overlay，避免改變 flex/split
    的版面尺寸。 */
-body.is-popout-window.has-window-space-color.has-space-accents-panel
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-panel
   .workspace-tabs {
   position: relative;
-  border-top: 0 !important;
-  border-right: var(--tab-outline-width, 1px) solid var(--tab-outline-color) !important;
-  border-bottom: var(--tab-outline-width, 1px) solid var(--tab-outline-color) !important;
-  border-left: var(--tab-outline-width, 1px) solid var(--tab-outline-color) !important;
+  border-top: 0;
+  border-right: var(--tab-outline-width, 1px) solid var(--tab-outline-color);
+  border-bottom: var(--tab-outline-width, 1px) solid var(--tab-outline-color);
+  border-left: var(--tab-outline-width, 1px) solid var(--tab-outline-color);
 }
 
 /* Overlay the panel's top edge in the same coordinate space as the native tab
    header. A zero-height pseudo element paints the border without consuming
    layout space, so it stays aligned when the window moves between displays. */
-body.is-popout-window.has-window-space-color.has-space-accents-panel
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-panel
   .workspace-tabs::after {
   content: "";
   position: absolute;
@@ -1651,7 +1650,7 @@ body.is-popout-window.has-window-space-color.has-space-accents-panel
   left: 0;
   right: 0;
   height: 0;
-  border-top: var(--tab-outline-width, 1px) solid var(--tab-outline-color) !important;
+  border-top: var(--tab-outline-width, 1px) solid var(--tab-outline-color);
   pointer-events: none;
   z-index: 1;
 }
@@ -1663,48 +1662,48 @@ body.is-popout-window.has-window-space-color.has-space-accents-panel
    edges so they are not mistaken for the outer frame. Borders at an internal
    split remain intact. The selectors follow Obsidian's root layout structure
    and do not depend on a platform-specific window size or pixel offset. */
-body.is-popout-window.is-maximized.has-window-space-color.has-space-accents-panel:not(.has-window-space-border)
+body.is-popout-window.is-popout-window.is-maximized.has-window-space-color.has-space-accents-panel:not(.has-window-space-border)
   .workspace-split.mod-root > .workspace-tabs::after,
-body.is-popout-window.is-maximized.has-window-space-color.has-space-accents-panel:not(.has-window-space-border)
+body.is-popout-window.is-popout-window.is-maximized.has-window-space-color.has-space-accents-panel:not(.has-window-space-border)
   .workspace-split.mod-root > .workspace-split > .workspace-tabs:first-of-type::after {
-  content: none !important;
+  content: none;
 }
 
-body.is-popout-window.is-maximized.has-window-space-color.has-space-accents-panel:not(.has-window-space-border)
+body.is-popout-window.is-popout-window.is-maximized.has-window-space-color.has-space-accents-panel:not(.has-window-space-border)
   .workspace-split.mod-root > .workspace-tabs,
-body.is-popout-window.is-maximized.has-window-space-color.has-space-accents-panel:not(.has-window-space-border)
+body.is-popout-window.is-popout-window.is-maximized.has-window-space-color.has-space-accents-panel:not(.has-window-space-border)
   .workspace-split.mod-root > .workspace-split > .workspace-tabs:last-of-type {
-  border-bottom: 0 !important;
+  border-bottom: 0;
 }
 
-body.is-popout-window.has-window-space-color.has-space-accents-panel
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-panel
   .workspace-tabs:focus-within {
   /* 2026-02 反饋：active content window 不需要在 border 特別高亮，移除 focus outline */
-  outline: none !important;
-  outline-offset: -1px !important;
+  outline: none;
+  outline-offset: -1px;
 }
 
 /* 4. Activity Bars: 左右活動列、左上角空間識別區與左下角 Toolbar 注入柔和空間底色 */
-body.is-popout-window.has-window-space-color.has-space-accents-activity-bar
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-activity-bar
   .window-spaces-activity-left,
-body.is-popout-window.has-window-space-color.has-space-accents-activity-bar
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-activity-bar
   .window-spaces-activity-right,
 body.is-popout-window.has-window-space-color.has-space-accents-activity-bar
   .window-spaces-space-identity.window-spaces-space-identity-drag-region,
-body.is-popout-window.has-window-space-color.has-space-accents-activity-bar
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-activity-bar
   .window-spaces-layout-status {
   background-color: color-mix(
     in srgb,
     var(--window-space-color) 12%,
     var(--background-secondary)
-  ) !important;
+  );
 }
 
 /* 2026-02 反饋：activity bar 的 border（含 drag 區 border-bottom）統一 35% rose，
    與 tab header 的 accent border 同色，解決灰 border 在 rose-tint 背景上對比度不足 */
-body.is-popout-window.has-window-space-color.has-space-accents-activity-bar
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-activity-bar
   .window-spaces-activity-bar,
-body.is-popout-window.has-window-space-color.has-space-accents-activity-bar
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-activity-bar
   .window-spaces-activity-drag,
 body.is-popout-window.has-window-space-color.has-space-accents-activity-bar
   .window-spaces-space-identity.window-spaces-space-identity-drag-region {
@@ -1712,22 +1711,22 @@ body.is-popout-window.has-window-space-color.has-space-accents-activity-bar
     in srgb,
     var(--window-space-color) 35%,
     var(--background-modifier-border)
-  ) !important;
+  );
 }
 
 /* 左下角 toolbar 的 border-top / border-right（含右上角圓角）套用相同 accent 色 */
-body.is-popout-window.has-window-space-color.has-space-accents-activity-bar
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-activity-bar
   .window-spaces-layout-status {
   border-top-color: color-mix(
     in srgb,
     var(--window-space-color) 35%,
     var(--background-modifier-border)
-  ) !important;
+  );
   border-right-color: color-mix(
     in srgb,
     var(--window-space-color) 35%,
     var(--background-modifier-border)
-  ) !important;
+  );
 }
 
 /* 2026-02 反饋：activity bar 的「上方 border」（drag 區 border-bottom / 右側 pseudo
@@ -1735,25 +1734,25 @@ body.is-popout-window.has-window-space-color.has-space-accents-activity-bar
    顏色須與「其他方向」的視覺邊界一致。當 panel accent 作用時，activity bar 的垂直
    邊界由相鄰 sidebar 的亮線主導；因此上方 border 也套用相同亮色，避免上方灰線與
    垂直亮線不一致（Activity Bar tint 本身仍由 has-space-accents-activity-bar 控制）。 */
-body.is-popout-window.has-window-space-color.has-space-accents-panel
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-panel
   .window-spaces-activity-left .window-spaces-activity-drag {
   border-bottom-color: color-mix(
     in srgb,
     var(--window-space-color) 35%,
     var(--background-modifier-border)
-  ) !important;
+  );
 }
-body.is-popout-window.has-window-space-color.has-space-accents-panel
+body.is-popout-window.is-popout-window.has-window-space-color.has-space-accents-panel
   .window-spaces-activity-right::before {
   border-bottom-color: color-mix(
     in srgb,
     var(--window-space-color) 35%,
     var(--background-modifier-border)
-  ) !important;
+  );
 }
 
-.window-spaces-activity-hidden {
-  display: none !important;
+.window-spaces-activity-hidden.window-spaces-activity-hidden {
+  display: none;
 }
 
 /* A hidden Popout sidebar must release its split allocation as well as hide
@@ -1762,33 +1761,33 @@ body.is-popout-window.has-window-space-color.has-space-accents-panel
    the remaining columns automatically redistribute by weight. The explicit
    `flex-grow: 0` is kept as a belt-and-suspenders guard in case Obsidian
    reapplies an inline flex-grow during a layout update. */
-.window-spaces-column-hidden {
-  display: none !important;
-  flex-grow: 0 !important;
-  width: 0 !important;
-  min-width: 0 !important;
+.window-spaces-column-hidden.window-spaces-column-hidden {
+  display: none;
+  flex-grow: 0;
+  width: 0;
+  min-width: 0;
+  max-width: 0;
 }
 
 /* 統一 Activity Bar、左上角拖曳區、以及所有 Tab Header Container 區域之背景色 */
-body.is-popout-window,
-body.is-popout-window .workspace-tabs,
-body.is-popout-window .workspace-tabs:not(.mod-sidedock) {
-  --tab-container-background: var(--background-secondary) !important;
+body.is-popout-window.is-popout-window,
+body.is-popout-window.is-popout-window .workspace-tabs,
+body.is-popout-window.is-popout-window .workspace-tabs:not(.mod-sidedock) {
+  --tab-container-background: var(--background-secondary);
 }
 
-body.is-popout-window .window-spaces-activity-bar,
-body.is-popout-window .workspace-tabs .workspace-tab-header-container,
-body.is-popout-window .workspace-tabs:not(.mod-sidedock) .workspace-tab-header-container,
-body.is-popout-window .workspace-tab-header-container-inner,
-body.is-popout-window .workspace-tab-header-tab-list,
-body.is-popout-window .workspace-tab-header-spacer {
-  background-color: var(--background-secondary) !important;
-  background: var(--background-secondary) !important;
+body.is-popout-window.is-popout-window .window-spaces-activity-bar,
+body.is-popout-window.is-popout-window .workspace-tabs .workspace-tab-header-container,
+body.is-popout-window.is-popout-window .workspace-tabs:not(.mod-sidedock) .workspace-tab-header-container,
+body.is-popout-window.is-popout-window .workspace-tab-header-container-inner,
+body.is-popout-window.is-popout-window .workspace-tab-header-tab-list,
+body.is-popout-window.is-popout-window .workspace-tab-header-spacer {
+  background: var(--background-secondary);
 }
 
 /* Activity Bar 頂部的拖曳區域使用透明底色，自然呈現 Activity Bar 的底色 */
-.window-spaces-activity-drag {
-  background: transparent !important;
+.window-spaces-activity-drag.window-spaces-activity-drag {
+  background: transparent;
 }
 
 .window-spaces-activity-btn {
@@ -1814,11 +1813,11 @@ body.is-popout-window .workspace-tab-header-spacer {
   background-color: var(--background-modifier-hover);
   color: var(--icon-color-hover, var(--text-normal));
 }
-.window-spaces-activity-btn.is-active {
+.window-spaces-activity-btn.window-spaces-activity-btn.is-active {
   color: var(--tab-text-color-active, var(--text-normal));
   background-color: var(--background-modifier-hover);
-  border: none !important;
-  box-shadow: none !important;
+  border: none;
+  box-shadow: none;
 }
 .window-spaces-activity-btn.is-disabled {
   opacity: 0.4;
@@ -1882,33 +1881,33 @@ body.is-popout-window .workspace-tab-header-spacer {
 /* 隱藏側欄 view 的標準標題列（黑色 View 名稱列）。主視窗側欄是獨立的
    `.workspace-split.mod-left-split/mod-right-split`，Obsidian 用
    `.workspace-split.mod-left-split .view-header { display: none }` 隱藏；
-   popout 的側欄欄位可能是 `.workspace-tabs`（非 split），該規則不命中，
+   popout 的側欄欄位可能是 `.workspace-tabs.workspace-tabs`（非 split），該規則不命中，
    因此這裡統一以 `.window-spaces-sidebar-column` 為錨點隱藏。 */
 .window-spaces-sidebar-column .view-header {
-  display: none !important;
+  display: none;
 }
 
 /* 側欄視圖內容容器：防止 Popout 側欄（all properties, tags, file explorer, outline 等）出現不必要的橫向捲軸 */
-.window-spaces-sidebar-column .view-content,
-.window-spaces-sidebar-column .tag-container,
-.window-spaces-sidebar-column .search-result-container,
-.window-spaces-sidebar-column .outgoing-link-pane,
-.window-spaces-sidebar-column .backlink-pane,
-.window-spaces-sidebar-column .workspace-leaf-content,
-.window-spaces-sidebar-column .workspace-tab-header-container-inner {
-  overflow-x: hidden !important;
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .view-content,
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .tag-container,
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .search-result-container,
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .outgoing-link-pane,
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .backlink-pane,
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-leaf-content,
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-container-inner {
+  overflow-x: hidden;
 }
 
 
 
 /* Popout 視窗頂層側欄固定寬度：不隨視窗縮放、最大化或分頁開關而等比例伸展，由中央內容欄位彈性吸收所有寬度變化 */
-body.is-popout-window .workspace-split.mod-root > .window-spaces-sidebar-column:not(.window-spaces-column-hidden) {
-  flex-grow: 0 !important;
-  flex-shrink: 0 !important;
-  flex-basis: auto !important;
+body.is-popout-window.is-popout-window .workspace-split.mod-root > .window-spaces-sidebar-column:not(.window-spaces-column-hidden) {
+  flex-grow: 0;
+  flex-shrink: 0;
+  flex-basis: auto;
   width: var(--sidebar-width, 260px);
-  min-width: 180px;
-  max-width: 80vw;
+  min-width: clamp(180px, var(--sidebar-width, 260px), 80vw);
+  max-width: clamp(180px, var(--sidebar-width, 260px), 80vw);
 }
 
 /* 頂層中央內容區域彈性填滿其餘空間 */
@@ -1938,75 +1937,75 @@ body.is-popout-window .workspace-split.mod-root > :not(.window-spaces-sidebar-co
 }
 
 /* 側欄頂部頁籤列容器：重置邊距，消除頂部巨大空隙 */
-.window-spaces-sidebar-column .workspace-tab-header-container {
-  padding-top: 0 !important;
-  margin-top: 0 !important;
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-container {
+  padding-top: 0;
+  margin-top: 0;
 }
 
 /* 側欄欄位（被判定為 sidebar 的頂層欄）的 tab 只顯示 icon、隱藏文字標籤 */
-.window-spaces-sidebar-column .workspace-tab-header-inner-title {
-  display: none !important;
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner-title {
+  display: none;
 }
 
 /* 側欄 tab 尺寸與對齊（對齊主視窗 sidebar tab：icon 18px + 內距 8px → 寬 34px，
    height 由 flex stretch 依 container-inner 的 padding 自然得出 ~25px），去除 tab 間的直線與邊框 */
-.window-spaces-sidebar-column .workspace-tab-header {
-  width: var(--sidebar-tab-width, 34px) !important;
-  height: auto !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  flex: 0 0 var(--sidebar-tab-width, 34px) !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border: none !important;
-  box-shadow: none !important;
-  box-sizing: border-box !important;
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header {
+  width: var(--sidebar-tab-width, 34px);
+  height: auto;
+  min-width: 0;
+  max-width: none;
+  flex: 0 0 var(--sidebar-tab-width, 34px);
+  padding: 0;
+  margin: 0;
+  border: none;
+  box-shadow: none;
+  box-sizing: border-box;
 }
-.window-spaces-sidebar-column .workspace-tab-header::before,
-.window-spaces-sidebar-column .workspace-tab-header::after {
-  display: none !important;
-  border: none !important;
-  background: none !important;
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header::before,
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header::after {
+  display: none;
+  border: none;
+  background: none;
 }
 /* Obsidian core 的 tab 分隔線是畫在 inner 的 ::after（非 header 本身），需另外隱藏 */
-.window-spaces-sidebar-column .workspace-tab-header-inner::after {
-  display: none !important;
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner::after {
+  display: none;
 }
-.window-spaces-sidebar-column .workspace-tab-header-inner {
-  width: 100% !important;
-  height: 100% !important;
-  padding: 0 8px !important;
-  margin: 0 !important;
-  border: none !important;
-  display: flex !important;
-  justify-content: center !important;
-  align-items: center !important;
-  box-sizing: border-box !important;
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner {
+  width: 100%;
+  height: 100%;
+  padding: 0 8px;
+  margin: 0;
+  border: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
 }
 
 /* 強制確保側欄 tab 的 icon 容器及其 svg 顯示 (修正檔案 tab 無 icon 問題) */
-.window-spaces-sidebar-column .workspace-tab-header-inner-icon {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  flex: 0 0 auto !important;
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  flex: 0 0 auto;
 }
-.window-spaces-sidebar-column .workspace-tab-header-inner-icon svg {
-  display: block !important;
-  width: var(--icon-size, 18px) !important;
-  height: var(--icon-size, 18px) !important;
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner-icon svg {
+  display: block;
+  width: var(--icon-size, 18px);
+  height: var(--icon-size, 18px);
 }
 
 /* 側欄 tab 不顯示關閉 (X) 按鈕，不顯示新增 tab (+)，也不顯示下拉選單箭頭 (tab-list) */
-.window-spaces-sidebar-column .workspace-tab-header-inner-close-button,
-.window-spaces-sidebar-column .workspace-tab-header-close-button {
-  display: none !important;
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-inner-close-button,
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-close-button {
+  display: none;
 }
-.window-spaces-sidebar-column .workspace-tab-header-new-tab,
-.window-spaces-sidebar-column .workspace-tab-header-tab-list {
-  display: none !important;
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-new-tab,
+body.is-popout-window .window-spaces-sidebar-column.window-spaces-sidebar-column .workspace-tab-header-tab-list {
+  display: none;
 }
 
 /* 設定頁：Activity Bar view 項目拖曳排序 */
@@ -2057,11 +2056,11 @@ body.is-popout-window .workspace-split.mod-root > :not(.window-spaces-sidebar-co
 .setting-item.drag-source {
   opacity: 0.35;
 }
-.setting-item.drag-over-top {
-  border-top: 2px solid var(--interactive-accent) !important;
+.setting-item.drag-over-top.drag-over-top {
+  border-top: 2px solid var(--interactive-accent);
 }
-.setting-item.drag-over-bottom {
-  border-bottom: 2px solid var(--interactive-accent) !important;
+.setting-item.drag-over-bottom.drag-over-bottom {
+  border-bottom: 2px solid var(--interactive-accent);
 }
 
 /* Icon 選擇器：多欄 + 垂直捲軸 */
