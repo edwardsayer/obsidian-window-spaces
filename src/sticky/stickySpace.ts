@@ -177,11 +177,11 @@ function createRailSideContext(side: StickyRailSide): RailSideContext {
 
 async function openBlankPopout(
   app: App,
-  opts: { x?: number; y?: number; width: number; height: number },
+  opts: { x?: number; y?: number; width: number; height: number; size?: { width: number; height: number } },
   beforePoll?: () => void,
 ): Promise<{ leaf: WorkspaceLeaf; win: Window } | null> {
   const workspace = app.workspace as unknown as {
-    openPopoutLeaf?: (opts?: { x?: number; y?: number; width?: number; height?: number }) => WorkspaceLeaf;
+    openPopoutLeaf?: (opts?: { x?: number; y?: number; width?: number; height?: number; size?: { width: number; height: number } }) => WorkspaceLeaf;
   };
   // INTERNAL API: Workspace.openPopoutLeaf - must preserve `this` binding.
   if (typeof workspace.openPopoutLeaf !== "function") {
@@ -1240,7 +1240,7 @@ export class StickySpaceManager {
         if (args[0] !== "split" && args[0] !== "left" && args[0] !== "right" && args[0] !== "window" && !this.host.isRestoringLayout()) {
           const activeWin = getLeafWindow(this.getCurrentActiveLeaf());
           if (this.isRoutingOriginWindow(activeWin)) {
-            const target = this.getReusableOrNewFloatLeafSync();
+            const target = this.getReusableOrNewFloatLeafSync(activeWin);
             if (target) {
               const railCtx = this.getRailContextByWindow(activeWin);
               if (railCtx && !railCtx.panelPinned) {
@@ -1371,7 +1371,7 @@ export class StickySpaceManager {
                 if (railCtx && !railCtx.panelPinned) {
                   window.setTimeout(() => this.collapsePanel(railCtx), 60);
                 }
-                await this.routeOpenFile(dest, { linktext, sourcePath, openViewState });
+                await this.routeOpenFile(dest, { linktext, sourcePath, openViewState }, activeWin);
                 return;
               }
             }
@@ -1390,7 +1390,7 @@ export class StickySpaceManager {
             const targetLeaf = args[0] as WorkspaceLeaf | undefined;
             const targetWin = getLeafWindow(targetLeaf) ?? getLeafWindow(this.getCurrentActiveLeaf());
             if (this.isRoutingOriginWindow(targetWin)) {
-              const target = this.getReusableOrNewFloatLeafSync();
+              const target = this.getReusableOrNewFloatLeafSync(targetWin);
               if (target) {
                 const railCtx = this.getRailContextByWindow(targetWin);
                 if (railCtx && !railCtx.panelPinned) {
@@ -1648,7 +1648,39 @@ export class StickySpaceManager {
     window.setTimeout(() => rec.win.document.body.classList.remove(STICKY_FLASH_CLASS), 700);
   }
 
-  private getReusableOrNewFloatLeafSync(): WorkspaceLeaf | null {
+  private resolveNewFloatBounds(originWin?: Window | null): StickyRect {
+    let workArea: StickyRect | null = null;
+    if (originWin && !originWin.closed) {
+      const originBw = getBrowserWindow(originWin);
+      if (originBw) {
+        workArea = getDisplayForRect(cloneRect(originBw.getBounds())).workArea;
+      } else {
+        const railCtx = this.getRailContextByWindow(originWin);
+        if (railCtx) {
+          workArea = getDisplayMetrics(this.getRailState(railCtx.side).displayId).workArea;
+        }
+      }
+    }
+    if (!workArea) {
+      const activeFloat = this.getActiveFloat();
+      if (activeFloat?.bw && !activeFloat.win.closed) {
+        workArea = getDisplayForRect(cloneRect(activeFloat.bw.getBounds())).workArea;
+      } else {
+        const firstRail = this.getOpenRailContexts()[0];
+        workArea = getDisplayMetrics(firstRail ? this.getRailState(firstRail.side).displayId : null).workArea;
+      }
+    }
+    const width = Math.min(FLOAT_WIDTH_DEFAULT, Math.max(320, workArea.width - 40));
+    const height = Math.min(FLOAT_HEIGHT_DEFAULT, Math.max(240, workArea.height - 40));
+    const cascade = (this.floats.length % 5) * 28;
+    const rawX = Math.round(workArea.x + Math.max(0, (workArea.width - width) / 2) + cascade);
+    const rawY = Math.round(workArea.y + Math.max(0, (workArea.height - height) / 2) + cascade);
+    const x = Math.max(workArea.x, Math.min(rawX, workArea.x + workArea.width - width));
+    const y = Math.max(workArea.y, Math.min(rawY, workArea.y + workArea.height - height));
+    return { x, y, width, height };
+  }
+
+  private getReusableOrNewFloatLeafSync(originWin?: Window | null): WorkspaceLeaf | null {
     this.floats = this.floats.filter((f) => !f.win.closed);
     if (this.floatsHidden) {
       this.floatsHidden = false;
@@ -1727,12 +1759,19 @@ export class StickySpaceManager {
     }
 
     const ws = this.app.workspace as unknown as {
-      openPopoutLeaf?: (opts?: { width?: number; height?: number }) => WorkspaceLeaf;
+      openPopoutLeaf?: (opts?: { x?: number; y?: number; width?: number; height?: number; size?: { width: number; height: number } }) => WorkspaceLeaf;
     };
     // INTERNAL API: Workspace.openPopoutLeaf - synchronous popout spawn when routing from panel or tool view.
     if (typeof ws.openPopoutLeaf === "function") {
       this.pendingStickyOpenTokens += 1;
-      const leaf = ws.openPopoutLeaf({ width: FLOAT_WIDTH_DEFAULT, height: FLOAT_HEIGHT_DEFAULT });
+      const targetBounds = this.resolveNewFloatBounds(originWin);
+      const leaf = ws.openPopoutLeaf({
+        x: targetBounds.x,
+        y: targetBounds.y,
+        width: targetBounds.width,
+        height: targetBounds.height,
+        size: { width: targetBounds.width, height: targetBounds.height },
+      });
       if (leaf) {
         let cancelled = false;
         this.attachOneShotRule1Guard(leaf, {
@@ -1743,7 +1782,7 @@ export class StickySpaceManager {
             try { if (win && win !== window && !win.closed) win.close(); } catch { /* Ignore. */ }
           },
         });
-        void this.waitAndAttachFloatChrome(leaf, () => cancelled);
+        void this.waitAndAttachFloatChrome(leaf, () => cancelled, targetBounds);
         return leaf;
       }
       this.pendingStickyOpenTokens = Math.max(0, this.pendingStickyOpenTokens - 1);
@@ -1751,7 +1790,11 @@ export class StickySpaceManager {
     return null;
   }
 
-  private async waitAndAttachFloatChrome(leaf: WorkspaceLeaf, isCancelled?: () => boolean): Promise<void> {
+  private async waitAndAttachFloatChrome(
+    leaf: WorkspaceLeaf,
+    isCancelled?: () => boolean,
+    initialBounds?: StickyRect,
+  ): Promise<void> {
     for (let i = 0; i < 40; i += 1) {
       if (isCancelled?.()) {
         this.pendingStickyOpenTokens = Math.max(0, this.pendingStickyOpenTokens - 1);
@@ -1766,7 +1809,10 @@ export class StickySpaceManager {
         }
         this.stickyWindows.add(candidate);
         if (!this.floats.some((f) => f.win === candidate)) {
-          this.attachFloatChrome(candidate);
+          const rec = this.attachFloatChrome(candidate);
+          if (initialBounds && rec.bw) {
+            rec.bw.setBounds(initialBounds);
+          }
           this.scheduleSave();
         }
         return;
@@ -1817,8 +1863,8 @@ export class StickySpaceManager {
     rail.createDiv("sticky-rail-spacer");
     rail.createDiv("sticky-rail-sep");
 
-    addBtn("quickopen", "file-search", t("sticky.quickOpenHint"), () => this.openQuickOpenInMainWindow());
-    addBtn("newnote", "file-plus", t("sticky.newNoteHint"), () => void this.createStickyNote());
+    addBtn("quickopen", "file-search", t("sticky.quickOpenHint"), () => this.openQuickOpenInMainWindow(win));
+    addBtn("newnote", "file-plus", t("sticky.newNoteHint"), () => void this.createStickyNote(win));
     addBtn("hidefloats", "eye", t("sticky.hideFloatsHint"), () => this.toggleHideFloats());
     addBtn("close", "x", t("sticky.closeSpaceHint"), () => void this.closeAll(true));
 
@@ -2053,10 +2099,10 @@ export class StickySpaceManager {
     }
   }
 
-  private openQuickOpenInMainWindow(): void {
+  private openQuickOpenInMainWindow(originWin?: Window | null): void {
     this.focusMainWindow();
     window.setTimeout(() => {
-      openStickyQuickOpenModal(this.app, (file) => void this.routeOpenFile(file));
+      openStickyQuickOpenModal(this.app, (file) => void this.routeOpenFile(file, undefined, originWin));
     }, 60);
   }
 
@@ -2188,10 +2234,19 @@ export class StickySpaceManager {
     } else if (collapsedPill) {
       doc.body.style.removeProperty("--sticky-rail-edge-bleed");
       ctx.bw.setResizable?.(false);
-      // 交界邊收合成貼邊小方形圓角按鈕，保留在 Rail 最上方（hover 展開後游標剛好落在 grab handle 上可直接拖曳）
-      const pillSize = Math.max(36, ribbonW - 4);
-      const pillX = ctx.side === "right" ? workArea.x + workArea.width - pillSize : workArea.x;
-      ctx.bw.setBounds({ x: pillX, y: ctx.railY, width: pillSize, height: pillSize });
+      // 交界邊收合成貼邊最小方形圓角按鈕（交由 OS/WebView 下限自動夾緊至最小可用尺寸），
+      // 保留在 Rail 最上方；右側交界邊讀回實際寬度後重新貼齊右緣避免溢到相鄰螢幕。
+      ctx.bw.setMinimumSize?.(1, 1);
+      const reqSize = 20;
+      const initialX = ctx.side === "right" ? workArea.x + workArea.width - reqSize : workArea.x;
+      ctx.bw.setBounds({ x: initialX, y: ctx.railY, width: reqSize, height: reqSize });
+      const live = ctx.bw.getBounds();
+      const actualW = Number.isFinite(live.width) && live.width > 0 ? live.width : reqSize;
+      const actualH = Number.isFinite(live.height) && live.height > 0 ? live.height : reqSize;
+      const alignedX = ctx.side === "right" ? workArea.x + workArea.width - actualW : workArea.x;
+      if (alignedX !== live.x || actualH > actualW) {
+        ctx.bw.setBounds({ x: alignedX, y: ctx.railY, width: actualW, height: Math.min(actualH, actualW) });
+      }
       ctx.bw.setOpacity?.(1);
     } else {
       ctx.bw.setResizable?.(false);
@@ -2260,6 +2315,7 @@ export class StickySpaceManager {
   private async routeOpenFile(
     file: TFile,
     linkOpts?: { linktext: string; sourcePath: string; openViewState?: unknown },
+    originWin?: Window | null,
   ): Promise<void> {
     this.floats = this.floats.filter((f) => !f.win.closed);
     if (this.floatsHidden) {
@@ -2347,9 +2403,16 @@ export class StickySpaceManager {
       }
     }
 
+    const targetBounds = this.resolveNewFloatBounds(originWin);
     const opened = await openBlankPopout(
       this.app,
-      { width: FLOAT_WIDTH_DEFAULT, height: FLOAT_HEIGHT_DEFAULT },
+      {
+        x: targetBounds.x,
+        y: targetBounds.y,
+        width: targetBounds.width,
+        height: targetBounds.height,
+        size: { width: targetBounds.width, height: targetBounds.height },
+      },
       () => {
         this.pendingStickyOpenTokens += 1;
       },
@@ -2360,6 +2423,9 @@ export class StickySpaceManager {
     }
     this.stickyWindows.add(opened.win);
     const rec = this.attachFloatChrome(opened.win);
+    if (rec.bw) {
+      rec.bw.setBounds(targetBounds);
+    }
     this.activeFloatId = rec.id;
     await openTarget(opened.leaf);
     await (opened.leaf as unknown as { loadIfDeferred?: () => Promise<void> }).loadIfDeferred?.();
@@ -2887,10 +2953,10 @@ export class StickySpaceManager {
     return record;
   }
 
-  private async createStickyNote(): Promise<void> {
+  private async createStickyNote(originWin?: Window | null): Promise<void> {
     const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
     const file = await this.app.vault.create(`Sticky Note ${stamp}.md`, `# Sticky Note\n\n`);
-    await this.routeOpenFile(file);
+    await this.routeOpenFile(file, undefined, originWin);
   }
 
   private toggleHideFloats(): void {

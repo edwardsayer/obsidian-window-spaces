@@ -248,10 +248,10 @@ const STICKY_CSS = [
   `  cursor: pointer;`,
   `}`,
   `.${STICKY_COLLAPSED_PILL_CLASS}.${STICKY_RAIL_FLUSH_EDGE_CLASS}:not(.${STICKY_RAIL_RIGHT_CLASS}) .${STICKY_RAIL_CLASS} {`,
-  `  padding-right: var(--size-2-2) !important;`,
+  `  padding: 0 !important;`,
   `}`,
   `.${STICKY_COLLAPSED_PILL_CLASS}.${STICKY_RAIL_FLUSH_EDGE_CLASS}.${STICKY_RAIL_RIGHT_CLASS} .${STICKY_RAIL_CLASS} {`,
-  `  padding-left: var(--size-2-2) !important;`,
+  `  padding: 0 !important;`,
   `}`,
   `.${STICKY_COLLAPSED_PILL_CLASS} .${STICKY_RAIL_CLASS} > *:not(.sticky-rail-pill-icon) {`,
   `  display: none !important;`,
@@ -265,6 +265,10 @@ const STICKY_CSS = [
   `  color: var(--window-space-color, var(--text-muted));`,
   `  opacity: 1 !important;`,
   `  pointer-events: none;`,
+  `}`,
+  `.${STICKY_COLLAPSED_PILL_CLASS} .sticky-rail-pill-icon svg {`,
+  `  width: var(--icon-xs);`,
+  `  height: var(--icon-xs);`,
   `}`,
 
   /* Space Theme Visualization accents for Sticky Rail (no frame color on active button — matches Activity Bar) */
