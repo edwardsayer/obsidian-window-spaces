@@ -3937,6 +3937,10 @@ export class WindowLayoutManager {
       placeholders.push(anchor);
     }
 
+    // 頂層欄位建立完畢即先套用 saved dimension，避免階段二非同步填充各欄頁籤期間
+    // 先以 1/3 均分呈現、填充完成後才跳到目標比例。
+    this.applySavedSplitDimensions(targetWin, rootNode);
+
     // 階段二：填充 / 展開每個頂層單位
     for (let i = 0; i < topUnits.length && i < placeholders.length; i++) {
       const unit = topUnits[i];

@@ -1685,6 +1685,9 @@ export class PopoutActivityBarManager {
     if (!RO) return;
 
     const observer = new RO((entries) => {
+      if ((this.plugin as unknown as { manager?: { isRestoringLayout?: boolean } }).manager?.isRestoringLayout) {
+        return;
+      }
       for (const entry of entries) {
         const borderBox = (entry as unknown as { borderBoxSize?: { inlineSize: number }[] | { inlineSize: number } }).borderBoxSize;
         const borderBoxSize = Array.isArray(borderBox) ? borderBox[0] : borderBox;
