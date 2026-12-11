@@ -91,7 +91,9 @@ interface RailSideContext {
   railContentHeight: number;
   railMinWidth: number;
   hovered: boolean;
+  suppressHoverUntil: number;
   collapseHoverTimer: number | null;
+  dpiSettleTimers: number[];
   items: StickyRailViewItem[];
   buttons: Map<string, HTMLButtonElement>;
   panelLeaves: Map<string, WorkspaceLeaf>;
@@ -164,7 +166,9 @@ function createRailSideContext(side: StickyRailSide): RailSideContext {
     railContentHeight: RAIL_HEIGHT_FALLBACK,
     railMinWidth: 33,
     hovered: false,
+    suppressHoverUntil: 0,
     collapseHoverTimer: null,
+    dpiSettleTimers: [],
     items: [],
     buttons: new Map(),
     panelLeaves: new Map(),
@@ -245,6 +249,7 @@ export class StickySpaceManager {
   private patchedRouterMethods: PatchedMethodRecord[] = [];
   private internalLeafCreationDepth = 0;
   private lastFloatTabDragAt = 0;
+  private tabDragListenerCleanups = new Map<Document, () => void>();
   private warnedCompatViews = new Set<string>();
   private eventRefs: EventRef[] = [];
   private metaEventRefs: EventRef[] = [];
@@ -490,13 +495,13 @@ export class StickySpaceManager {
       return true;
     }
     if (this.isOpen() && !this.host.isRestoringLayout() && !this.host.isOpeningRegistryPopout?.()) {
-      const activeWin = getLeafWindow(this.getCurrentActiveLeaf());
+      const activeWin = this.getFocusedStickyWindow() ?? getLeafWindow(this.getCurrentActiveLeaf());
       const fromActiveFloat = Boolean(activeWin && this.floats.some((f) => f.win === activeWin));
-      const fromRecentFloatTabDrag =
-        this.floats.length > 0 &&
-        Date.now() - this.lastFloatTabDragAt < 5000 &&
-        (activeWin === popoutWindow || !activeWin || this.isStickyWindow(activeWin));
-      if (fromActiveFloat || fromRecentFloatTabDrag) {
+      // 只要目前有 active Sticky Space，從任何 Obsidian 視窗（主視窗、Sticky Float 或 Normal Space popout）
+      // 拖出分頁形成的新 popout 一律納入當前 active Sticky Space（不論是否已有開啟的 Float）。
+      const fromRecentTabDrag = Date.now() - this.lastFloatTabDragAt < 5000;
+      if (fromActiveFloat || fromRecentTabDrag) {
+        this.lastFloatTabDragAt = 0;
         this.stickyWindows.add(popoutWindow);
         this.host.applySpaceTheme?.(popoutWindow, this.activeLayout);
         window.setTimeout(() => {
@@ -628,8 +633,16 @@ export class StickySpaceManager {
     }
   }
 
+  private clearRailDpiSettleTimers(ctx: RailSideContext): void {
+    for (const timer of ctx.dpiSettleTimers) {
+      window.clearTimeout(timer);
+    }
+    ctx.dpiSettleTimers = [];
+  }
+
   private closeRailSide(side: StickyRailSide): void {
     const ctx = this.rails[side];
+    this.clearRailDpiSettleTimers(ctx);
     if (ctx.collapseHoverTimer !== null) {
       window.clearTimeout(ctx.collapseHoverTimer);
       ctx.collapseHoverTimer = null;
@@ -809,6 +822,7 @@ export class StickySpaceManager {
     }
     for (const side of RAIL_SIDES) {
       const ctx = this.rails[side];
+      this.clearRailDpiSettleTimers(ctx);
       if (ctx.collapseHoverTimer !== null) {
         window.clearTimeout(ctx.collapseHoverTimer);
         ctx.collapseHoverTimer = null;
@@ -873,6 +887,7 @@ export class StickySpaceManager {
     }
     for (const side of RAIL_SIDES) {
       const ctx = this.rails[side];
+      this.clearRailDpiSettleTimers(ctx);
       if (ctx.collapseHoverTimer !== null) {
         window.clearTimeout(ctx.collapseHoverTimer);
         ctx.collapseHoverTimer = null;
@@ -1521,6 +1536,7 @@ export class StickySpaceManager {
       }
     });
     const layoutChangeRef = this.app.workspace.on("layout-change", () => {
+      this.syncAllWindowTabDragListeners();
       for (const f of this.floats) {
         if (!f.win.closed) this.updateFloatMetadata(f);
       }
@@ -1532,6 +1548,7 @@ export class StickySpaceManager {
       }
     });
     this.eventRefs.push(ref, fileOpenRef, layoutChangeRef);
+    this.syncAllWindowTabDragListeners();
 
     const metaRef = this.app.metadataCache?.on?.("changed", (changedFile) => {
       for (const f of this.floats) {
@@ -1547,7 +1564,41 @@ export class StickySpaceManager {
     }
   }
 
+  private ensureTabDragListener(doc: Document | null | undefined): void {
+    if (!doc || this.tabDragListenerCleanups.has(doc)) return;
+    const onTabDragStart = (ev: Event) => {
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest?.(".workspace-tab-header")) {
+        this.lastFloatTabDragAt = Date.now();
+      }
+    };
+    doc.addEventListener("dragstart", onTabDragStart, true);
+    this.tabDragListenerCleanups.set(doc, () => {
+      doc.removeEventListener("dragstart", onTabDragStart, true);
+    });
+  }
+
+  private syncAllWindowTabDragListeners(): void {
+    for (const [doc, cleanup] of Array.from(this.tabDragListenerCleanups.entries())) {
+      if (!doc.defaultView || doc.defaultView.closed) {
+        cleanup();
+        this.tabDragListenerCleanups.delete(doc);
+      }
+    }
+    this.ensureTabDragListener(window.document);
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const win = getLeafWindow(leaf);
+      if (win && !win.closed) {
+        this.ensureTabDragListener(win.document);
+      }
+    });
+  }
+
   private uninstallSpaceRouter(): void {
+    for (const cleanup of this.tabDragListenerCleanups.values()) {
+      cleanup();
+    }
+    this.tabDragListenerCleanups.clear();
     for (let i = this.patchedRouterMethods.length - 1; i >= 0; i -= 1) {
       restorePatchedMethod(this.patchedRouterMethods[i]);
     }
@@ -2005,6 +2056,8 @@ export class StickySpaceManager {
     this.installRailHotkeyScope(win);
 
     doc.documentElement.addEventListener("mouseenter", () => {
+      if (doc.body.classList.contains(STICKY_RAIL_DRAGGING_CLASS)) return;
+      if (Date.now() < ctx.suppressHoverUntil) return;
       if (ctx.collapseHoverTimer !== null) {
         window.clearTimeout(ctx.collapseHoverTimer);
         ctx.collapseHoverTimer = null;
@@ -2137,9 +2190,18 @@ export class StickySpaceManager {
       ctx.railY = clampedY;
       const maxSpan = Math.max(1, workArea.height - ctx.railContentHeight);
       const railState = this.getRailState(ctx.side);
+      const previousDisplayId = railState.displayId;
       railState.offsetYRatio = Math.max(0, Math.min(1, (clampedY - workArea.y) / maxSpan));
       railState.displayId = displayId;
-      this.applyUnifiedGeometry(ctx);
+      if (railState.autoHide && (!ctx.panelOpen || ctx.panelPinned)) {
+        ctx.hovered = false;
+        ctx.suppressHoverUntil = Date.now() + 260;
+      }
+      if (displayId !== previousDisplayId) {
+        this.scheduleRailDpiSettle(ctx);
+      } else {
+        this.applyUnifiedGeometry(ctx);
+      }
       this.scheduleSave();
     };
     win.addEventListener("pointerup", endDrag);
@@ -2149,6 +2211,8 @@ export class StickySpaceManager {
   private measureRailContentHeight(ctx: RailSideContext): void {
     const win = ctx.win;
     if (!win || win.closed) return;
+    // 交界邊縮合為小按鈕（collapsedPill）時所有工具列按鈕為 display:none，量測高度會變成 0，不可覆寫有效高度。
+    if (win.document.body.classList.contains(STICKY_COLLAPSED_PILL_CLASS)) return;
     const rail = win.document.querySelector(`.${STICKY_RAIL_CLASS}`);
     if (!rail) return;
     const style = win.getComputedStyle(rail);
@@ -2162,6 +2226,7 @@ export class StickySpaceManager {
       const my = (Number.parseFloat(cs.marginTop) || 0) + (Number.parseFloat(cs.marginBottom) || 0);
       return sum + el.getBoundingClientRect().height + my;
     }, 0);
+    if (items.length > 0 && itemsHeight <= 0) return;
     const total = Math.ceil(padY + itemsHeight + Math.max(0, items.length - 1) * gap + 12);
     if (total > 0) {
       ctx.railContentHeight = total;
@@ -2281,6 +2346,14 @@ export class StickySpaceManager {
           const correctedX = ctx.side === "right" ? workArea.x + workArea.width - visibleW : workArea.x - actualBleed;
           ctx.bw.setBounds({ x: correctedX, y: ctx.railY, width: visibleW + actualBleed, height });
         }
+      } else if (hasAdjacent && ctx.bw) {
+        const live = cloneRect(ctx.bw.getBounds());
+        if (ctx.side === "right" && live.x + live.width > workArea.x + workArea.width) {
+          const overshoot = (live.x + live.width) - (workArea.x + workArea.width);
+          ctx.bw.setBounds({ x: live.x - overshoot, y: ctx.railY, width: live.width, height });
+        } else if (ctx.side === "left" && live.x < workArea.x) {
+          ctx.bw.setBounds({ x: workArea.x, y: ctx.railY, width: live.width, height });
+        }
       }
       if (actualBleed > 0) {
         doc.body.style.setProperty("--sticky-rail-edge-bleed", `${actualBleed}px`);
@@ -2319,18 +2392,29 @@ export class StickySpaceManager {
     } else if (collapsedPill) {
       doc.body.style.removeProperty("--sticky-rail-edge-bleed");
       ctx.bw.setResizable?.(false);
-      // 交界邊收合成貼邊最小方形圓角按鈕（交由 OS/WebView 下限自動夾緊至最小可用尺寸），
-      // 保留在 Rail 最上方；右側交界邊讀回實際寬度後重新貼齊右緣避免溢到相鄰螢幕。
+      // 交界邊收合成貼邊最小方形圓角按鈕：
+      // 以 safeW (至少 36px) 計算右側起點，確保即使 Windows 在低 DPI 下將 20px 夾緊為 ~35px，
+      // 也不會跨入相鄰高 DPI 螢幕觸發 WM_DPICHANGED，同時避免大距離跳動造成視覺抖動。
       ctx.bw.setMinimumSize?.(1, 1);
       const reqSize = 20;
-      const initialX = ctx.side === "right" ? workArea.x + workArea.width - reqSize : workArea.x;
+      const safeW = Math.max(ctx.railMinWidth, 36);
+      const initialX = ctx.side === "right" ? workArea.x + workArea.width - safeW : workArea.x;
       ctx.bw.setBounds({ x: initialX, y: ctx.railY, width: reqSize, height: reqSize });
-      const live = ctx.bw.getBounds();
-      const actualW = Number.isFinite(live.width) && live.width > 0 ? live.width : reqSize;
-      const actualH = Number.isFinite(live.height) && live.height > 0 ? live.height : reqSize;
-      const alignedX = ctx.side === "right" ? workArea.x + workArea.width - actualW : workArea.x;
-      if (alignedX !== live.x || actualH > actualW) {
-        ctx.bw.setBounds({ x: alignedX, y: ctx.railY, width: actualW, height: Math.min(actualH, actualW) });
+      const probed = ctx.bw.getBounds();
+      const actualW = Number.isFinite(probed.width) && probed.width > 0 ? probed.width : reqSize;
+      const actualH = Number.isFinite(probed.height) && probed.height > 0 ? probed.height : reqSize;
+      const targetPillH = Math.min(actualH, actualW);
+      let alignedX = ctx.side === "right" ? workArea.x + workArea.width - actualW : workArea.x;
+      if (alignedX !== probed.x || targetPillH !== probed.height) {
+        ctx.bw.setBounds({ x: alignedX, y: ctx.railY, width: actualW, height: targetPillH });
+      }
+      const finalBounds = ctx.bw.getBounds();
+      if (ctx.side === "right" && finalBounds.x + finalBounds.width > workArea.x + workArea.width) {
+        const overshoot = (finalBounds.x + finalBounds.width) - (workArea.x + workArea.width);
+        alignedX = finalBounds.x - overshoot;
+        ctx.bw.setBounds({ x: alignedX, y: ctx.railY, width: finalBounds.width, height: targetPillH });
+      } else if (ctx.side === "left" && finalBounds.x < workArea.x) {
+        ctx.bw.setBounds({ x: workArea.x, y: ctx.railY, width: finalBounds.width, height: targetPillH });
       }
       ctx.bw.setOpacity?.(1);
     } else {
@@ -2343,22 +2427,52 @@ export class StickySpaceManager {
   }
 
   /**
+   * 螢幕熱插拔或拖曳換螢幕後，立即套用目標螢幕幾何，並在 180ms 後做一次靜默檢查
+   * （僅當 Windows/Chromium 完成 WM_DPICHANGED 後 DPR 或交界越線時才補調，避免視覺抖動）。
+   */
+  private scheduleRailDpiSettle(ctx: RailSideContext): void {
+    this.clearRailDpiSettleTimers(ctx);
+    if (!ctx.bw || !ctx.win || ctx.win.closed) return;
+
+    const applyForCurrentDisplay = () => {
+      if (!ctx.bw || !ctx.win || ctx.win.closed) return;
+      const liveState = this.getRailState(ctx.side);
+      const liveMetrics = getDisplayMetrics(liveState.displayId);
+      liveState.displayId = liveMetrics.displayId;
+      this.measureRailContentHeight(ctx);
+      const maxSpan = Math.max(0, liveMetrics.workArea.height - ctx.railContentHeight);
+      ctx.railY = liveMetrics.workArea.y + Math.round(maxSpan * liveState.offsetYRatio);
+      this.host.applySpaceTheme?.(ctx.win, this.activeLayout);
+      this.applyUnifiedGeometry(ctx);
+    };
+
+    const initialDpr = ctx.win.devicePixelRatio;
+    applyForCurrentDisplay();
+
+    const timer = window.setTimeout(() => {
+      ctx.dpiSettleTimers = ctx.dpiSettleTimers.filter((t) => t !== timer);
+      if (!ctx.bw || !ctx.win || ctx.win.closed) return;
+      const liveState = this.getRailState(ctx.side);
+      const liveMetrics = getDisplayMetrics(liveState.displayId);
+      const live = cloneRect(ctx.bw.getBounds());
+      const dprChanged = ctx.win.devicePixelRatio !== initialDpr;
+      const crossedRight = ctx.side === "right" && live.x + live.width > liveMetrics.workArea.x + liveMetrics.workArea.width;
+      const crossedLeft = ctx.side === "left" && live.x < liveMetrics.workArea.x && hasAnyDisplayBeyondEdge(liveMetrics.displayId, "left");
+      if (dprChanged || crossedRight || crossedLeft) {
+        applyForCurrentDisplay();
+      }
+    }, 180);
+    ctx.dpiSettleTimers.push(timer);
+  }
+
+  /**
    * 螢幕熱插拔、主螢幕切換或 DPI／解析度變更時，重新對齊左右 Rail 所在螢幕、
    * `railY`、`railMinWidth` 收合偏移、Space 外框圓角與縮成小圖示之 Float View 座標。
    */
   handleDisplayMetricsChanged(): void {
     if (!this.isOpen()) return;
     for (const ctx of this.getOpenRailContexts()) {
-      const railState = this.getRailState(ctx.side);
-      const metrics = getDisplayMetrics(railState.displayId);
-      railState.displayId = metrics.displayId;
-      this.measureRailContentHeight(ctx);
-      const maxSpan = Math.max(0, metrics.workArea.height - ctx.railContentHeight);
-      ctx.railY = metrics.workArea.y + Math.round(maxSpan * railState.offsetYRatio);
-      if (ctx.win && !ctx.win.closed) {
-        this.host.applySpaceTheme?.(ctx.win, this.activeLayout);
-      }
-      this.applyUnifiedGeometry(ctx);
+      this.scheduleRailDpiSettle(ctx);
     }
 
     this.floats = this.floats.filter((f) => !f.win.closed);
