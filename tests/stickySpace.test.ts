@@ -630,4 +630,107 @@ describe("stickyCompat & tool-view Space Router rules", () => {
       releasePopoutLayoutEngine("sticky-compat-test-engine");
     }
   });
+
+  it("routes Sticky Rail Side Panel getLeaf to Float View even when global route-views is disabled", async () => {
+    const { StickySpaceManager } = await import("../src/sticky/stickySpace");
+
+    const railWin = {
+      closed: false,
+      document: { hasFocus: () => true, addEventListener: vi.fn(), removeEventListener: vi.fn() },
+    } as unknown as Window;
+    const floatWin = {
+      closed: false,
+      document: { hasFocus: () => false, addEventListener: vi.fn(), removeEventListener: vi.fn() },
+    } as unknown as Window;
+
+    const railLeaf = {
+      view: { containerEl: { ownerDocument: { defaultView: railWin } } },
+      containerEl: { ownerDocument: { defaultView: railWin } },
+      getViewState: () => ({ type: "file-explorer", state: {} }),
+    };
+    const floatLeaf = {
+      view: { containerEl: { ownerDocument: { defaultView: floatWin } } },
+      containerEl: { ownerDocument: { defaultView: floatWin } },
+      getViewState: () => ({ type: "markdown", state: { file: "Note.md" } }),
+      openFile: vi.fn(async () => {}),
+    };
+
+    const origGetLeaf = vi.fn(() => ({ origin: "native-getLeaf" }));
+    const origGetLeavesOfType = vi.fn(() => [floatLeaf, railLeaf]);
+    const workspace = {
+      getLeaf: origGetLeaf,
+      getLeavesOfType: origGetLeavesOfType,
+      getMostRecentLeaf: () => floatLeaf,
+      setActiveLeaf: vi.fn(),
+      iterateAllLeaves: (cb: (leaf: unknown) => void) => {
+        cb(railLeaf);
+        cb(floatLeaf);
+      },
+      on: () => ({}),
+      offref: () => {},
+    };
+
+    const mgr = new StickySpaceManager(
+      { workspace, vault: { getConfig: () => "hidden", getAbstractFileByPath: () => null }, setting: {} } as never,
+      {
+        getSpaces: () => [],
+        getDefaultRailItems: () => [],
+        isGlobalRouteViewsEnabled: () => false,
+        saveSpaces: async () => {},
+        loadLegacyPluginData: async () => null,
+        clearLegacyStickyData: async () => {},
+        getWindowId: () => null,
+        isRestoringLayout: () => false,
+        generateId: () => "sticky-route-test",
+      },
+    );
+
+    const internal = mgr as unknown as {
+      rails: { left: { win: Window | null; panelOpen: boolean; panelPinned: boolean } };
+      floats: Array<{ id: number; win: Window; bw: null; onTop: boolean; simplify: boolean; opacity: number; skipTaskbar: boolean; collapseMode: "none"; expandedBounds: null; topBtn: null; iconBadgeEl: null; floatingId: string | null }>;
+      installSpaceRouter(): void;
+      onunload(): void;
+    };
+    internal.rails.left.win = railWin;
+    internal.rails.left.panelOpen = true;
+    internal.rails.left.panelPinned = true;
+    internal.floats.push({
+      id: 1,
+      floatingId: null,
+      win: floatWin,
+      bw: null,
+      onTop: false,
+      simplify: true,
+      opacity: 1,
+      skipTaskbar: false,
+      collapseMode: "none",
+      expandedBounds: null,
+      topBtn: null,
+      iconBadgeEl: null,
+    });
+
+    const hasFocusSpy = vi.spyOn(window.document, "hasFocus").mockReturnValue(false);
+    try {
+      internal.installSpaceRouter();
+      // Even with global route-views disabled and getMostRecentLeaf pointing to a markdown float,
+      // focused Sticky Rail Side Panel must still route getLeaf(false) to the Float View tab.
+      const target = (workspace.getLeaf as (arg?: unknown) => unknown)(false);
+      expect(target).toBe(floatLeaf);
+      expect(origGetLeaf).not.toHaveBeenCalled();
+
+      // Non-note view prioritization (getLeavesOfType) still respects global route-views=false.
+      expect(workspace.getLeavesOfType("search")).toEqual([floatLeaf, railLeaf]);
+
+      // When main window has focus, getLeaf falls back to native Obsidian even if getMostRecentLeaf was in Rail.
+      hasFocusSpy.mockReturnValue(true);
+      (workspace as { getMostRecentLeaf: () => unknown }).getMostRecentLeaf = () => railLeaf;
+      const mainTarget = (workspace.getLeaf as (arg?: unknown) => unknown)(false);
+      expect(mainTarget).toEqual({ origin: "native-getLeaf" });
+      expect(origGetLeaf).toHaveBeenCalledTimes(1);
+    } finally {
+      hasFocusSpy.mockRestore();
+      mgr.prepareAppQuit();
+      mgr.onunload();
+    }
+  });
 });

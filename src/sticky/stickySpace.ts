@@ -33,6 +33,7 @@ import {
 } from "./stickyChrome";
 import { RouteCandidateTab, decideStickyRoute } from "./stickyRouter";
 import { getStickyCompatInfo, isStickyDocumentViewType } from "./stickyCompat";
+import { getWorkspaceActiveFileTracker } from "../shared/workspaceInterceptor";
 import {
   StickyStore,
   createDefaultStickyLayoutData,
@@ -240,6 +241,7 @@ export class StickySpaceManager {
   private floats: FloatRecord[] = [];
   private activeFloatId: number | null = null;
   private nextFloatId = 1;
+  private lastSyncedFloatFilePath: string | null = null;
 
   private stickyWindows = new WeakSet<Window>();
   private pendingStickyOpenTokens = 0;
@@ -577,6 +579,7 @@ export class StickySpaceManager {
       await this.restoreFloatWindows(savedFloats);
     }
     this.installSpaceRouter();
+    this.syncStickyActiveFileToTracker(true);
     this.state.active = true;
     await this.persistNow(true, true);
     this.host.onSpaceStateChanged?.();
@@ -849,6 +852,7 @@ export class StickySpaceManager {
     }
     this.floats = [];
     this.activeFloatId = null;
+    this.lastSyncedFloatFilePath = null;
     for (const side of RAIL_SIDES) {
       this.closeRailSide(side);
     }
@@ -1174,7 +1178,6 @@ export class StickySpaceManager {
 
   private isRoutingOriginWindow(win: Window | null): boolean {
     if (!win || win.closed) return false;
-    if (!this.isSpaceRoutingEnabled()) return false;
     if (this.getRailContextByWindow(win)) {
       return true;
     }
@@ -1191,9 +1194,15 @@ export class StickySpaceManager {
   }
 
   private getFocusedStickyWindow(): Window | null {
-    if (!this.isOpen() || !this.isSpaceRoutingEnabled()) return null;
+    if (!this.isOpen()) return null;
     if (typeof window !== "undefined" && typeof window.document?.hasFocus === "function" && window.document.hasFocus()) {
       return null;
+    }
+    for (const ctx of this.getOpenRailContexts()) {
+      if (ctx.win?.document?.hasFocus?.()) return ctx.win;
+    }
+    for (const f of this.floats) {
+      if (!f.win.closed && f.win.document?.hasFocus?.()) return f.win;
     }
     const focused = typeof activeWindow !== "undefined" ? activeWindow : null;
     if (focused && focused !== window && this.isStickyWindow(focused)) {
@@ -1203,13 +1212,24 @@ export class StickySpaceManager {
     if (activeLeafWin && activeLeafWin !== window && this.isStickyWindow(activeLeafWin)) {
       return activeLeafWin;
     }
-    for (const ctx of this.getOpenRailContexts()) {
-      if (ctx.win?.document?.hasFocus?.()) return ctx.win;
-    }
-    for (const f of this.floats) {
-      if (!f.win.closed && f.win.document?.hasFocus?.()) return f.win;
-    }
     return null;
+  }
+
+  private resolveRoutingOriginWindow(explicitLeaf?: WorkspaceLeaf): Window | null {
+    if (!this.isOpen()) return null;
+    const explicitWin = getLeafWindow(explicitLeaf);
+    if (explicitWin) {
+      return this.isRoutingOriginWindow(explicitWin) ? explicitWin : null;
+    }
+    const focusedSticky = this.getFocusedStickyWindow();
+    if (focusedSticky) {
+      return this.isRoutingOriginWindow(focusedSticky) ? focusedSticky : null;
+    }
+    if (typeof window !== "undefined" && typeof window.document?.hasFocus === "function" && window.document.hasFocus()) {
+      return null;
+    }
+    const recentWin = getLeafWindow(this.getCurrentActiveLeaf());
+    return this.isRoutingOriginWindow(recentWin) ? recentWin : null;
   }
 
   private findStickyPanelLeafByType(
@@ -1237,6 +1257,49 @@ export class StickySpaceManager {
       }
     }
     return null;
+  }
+
+  private syncStickyActiveFileToTracker(forceTrigger = false): void {
+    const tracker = getWorkspaceActiveFileTracker(this.app);
+    const activeFloat = this.getActiveFloat();
+    const activeFile = activeFloat ? this.getActiveFileInFloat(activeFloat) : null;
+    for (const ctx of this.getOpenRailContexts()) {
+      if (ctx.win && !ctx.win.closed) {
+        tracker.setWindowActiveFile(ctx.win, activeFile);
+      }
+    }
+    if (activeFloat && !activeFloat.win.closed) {
+      tracker.setWindowActiveFile(activeFloat.win, activeFile);
+    }
+
+    const nextPath = activeFile?.path ?? null;
+    const changed = nextPath !== this.lastSyncedFloatFilePath;
+    if (changed) {
+      this.lastSyncedFloatFilePath = nextPath;
+    }
+
+    if ((forceTrigger || changed) && activeFile && this.getOpenRailContexts().length > 0) {
+      const wsExt = this.app.workspace as unknown as {
+        lastActiveFile?: TFile | null;
+        trigger?: (name: string, ...args: unknown[]) => void;
+      };
+      if ((forceTrigger || wsExt.lastActiveFile === activeFile) && typeof wsExt.trigger === "function") {
+        const prevLastWin = tracker.getLastActiveWindow();
+        const stickyWin = (activeFloat && !activeFloat.win.closed ? activeFloat.win : null)
+          ?? this.getOpenRailContexts()[0]?.win
+          ?? null;
+        if (stickyWin) {
+          tracker.setLastActiveWindow(stickyWin);
+        }
+        try {
+          wsExt.trigger("file-open", activeFile);
+        } finally {
+          if (prevLastWin && !this.isStickyWindow(prevLastWin)) {
+            tracker.setLastActiveWindow(prevLastWin);
+          }
+        }
+      }
+    }
   }
 
   private revealStickyPanelLeafIfOwned(leaf: WorkspaceLeaf): boolean {
@@ -1339,8 +1402,8 @@ export class StickySpaceManager {
     this.patchedRouterMethods.push(
       patchMethodPrototypeSafe(wsRecord, "getLeaf", (...args: unknown[]): WorkspaceLeaf => {
         if (args[0] !== "split" && args[0] !== "left" && args[0] !== "right" && args[0] !== "window" && !this.host.isRestoringLayout()) {
-          const activeWin = this.getFocusedStickyWindow() ?? getLeafWindow(this.getCurrentActiveLeaf());
-          if (this.isRoutingOriginWindow(activeWin)) {
+          const activeWin = this.resolveRoutingOriginWindow();
+          if (activeWin) {
             const target = this.getReusableOrNewFloatLeafSync(activeWin);
             if (target) {
               const railCtx = this.getRailContextByWindow(activeWin);
@@ -1362,7 +1425,7 @@ export class StickySpaceManager {
         patchMethodPrototypeSafe(wsRecord, "getLeavesOfType", (viewType: string): WorkspaceLeaf[] => {
           const leaves = Reflect.apply(origGetLeavesOfType, ws, [viewType]);
           if (!Array.isArray(leaves) || leaves.length <= 1) return leaves;
-          if (!this.getFocusedStickyWindow()) return leaves;
+          if (!this.isSpaceRoutingEnabled() || !this.getFocusedStickyWindow()) return leaves;
           const stickyLeaves: WorkspaceLeaf[] = [];
           const otherLeaves: WorkspaceLeaf[] = [];
           for (const leaf of leaves) {
@@ -1391,6 +1454,7 @@ export class StickySpaceManager {
             !(options.reveal === false && options.active !== true) &&
             ws.layoutReady !== false &&
             !this.host.isRestoringLayout() &&
+            this.isSpaceRoutingEnabled() &&
             this.getFocusedStickyWindow()
           ) {
             const routed = await this.ensureStickySideLeaf(viewType, side, options);
@@ -1463,8 +1527,8 @@ export class StickySpaceManager {
             newLeaf !== "window" &&
             !this.host.isRestoringLayout()
           ) {
-            const activeWin = this.getFocusedStickyWindow() ?? getLeafWindow(this.getCurrentActiveLeaf());
-            if (this.isRoutingOriginWindow(activeWin)) {
+            const activeWin = this.resolveRoutingOriginWindow();
+            if (activeWin) {
               const filePart = linktext.split("#")[0].split("^")[0];
               const dest = filePart ? this.app.metadataCache.getFirstLinkpathDest(filePart, sourcePath ?? "") : null;
               if (dest instanceof TFile) {
@@ -1489,8 +1553,8 @@ export class StickySpaceManager {
         patchMethodPrototypeSafe(wsRecord, "createLeafBySplit", (...args: unknown[]): WorkspaceLeaf => {
           if (!this.host.isRestoringLayout() && this.internalLeafCreationDepth === 0 && !this.host.isOpeningRegistryPopout?.()) {
             const targetLeaf = args[0] as WorkspaceLeaf | undefined;
-            const targetWin = getLeafWindow(targetLeaf) ?? this.getFocusedStickyWindow() ?? getLeafWindow(this.getCurrentActiveLeaf());
-            if (this.isRoutingOriginWindow(targetWin)) {
+            const targetWin = this.resolveRoutingOriginWindow(targetLeaf);
+            if (targetWin) {
               const target = this.getReusableOrNewFloatLeafSync(targetWin);
               if (target) {
                 const railCtx = this.getRailContextByWindow(targetWin);
@@ -1523,16 +1587,22 @@ export class StickySpaceManager {
       }
       const floatRec = this.floats.find((f) => !f.win.closed && f.win === leafWin);
       if (floatRec) {
+        this.activeFloatId = floatRec.id;
         const viewType = leaf.getViewState()?.type;
         if (viewType && !isStickyDocumentViewType(viewType)) {
           this.checkCompatForView(viewType, true);
         }
         this.updateFloatMetadata(floatRec);
+        this.syncStickyActiveFileToTracker(false);
       }
     });
     const fileOpenRef = this.app.workspace.on("file-open", () => {
       for (const f of this.floats) {
         if (!f.win.closed) this.updateFloatMetadata(f);
+      }
+      const lastWin = getWorkspaceActiveFileTracker(this.app).getLastActiveWindow();
+      if (lastWin && this.isStickyWindow(lastWin)) {
+        this.syncStickyActiveFileToTracker(false);
       }
     });
     const layoutChangeRef = this.app.workspace.on("layout-change", () => {
@@ -1722,6 +1792,7 @@ export class StickySpaceManager {
         this.activeFloatId = destRec.id;
         this.app.workspace.setActiveLeaf(candidateLeaf, { focus: true });
         this.updateFloatMetadata(destRec);
+        this.syncStickyActiveFileToTracker(true);
         destRec.bw?.show();
         destRec.bw?.moveTop();
         this.scheduleSave();
@@ -1778,6 +1849,7 @@ export class StickySpaceManager {
     this.wakeFloatRecord(rec);
     this.activeFloatId = rec.id;
     this.app.workspace.setActiveLeaf(leaf, { focus: true });
+    this.syncStickyActiveFileToTracker(true);
     rec.bw?.show();
     rec.bw?.moveTop();
     rec.bw?.focus();
@@ -2269,9 +2341,16 @@ export class StickySpaceManager {
     const rs = this.getRailState(ctx.side);
     rs.activePanel = kind;
     rs.panelOpen = true;
+    this.syncStickyActiveFileToTracker(false);
     const targetLeaf = ctx.panelLeaves.get(kind);
     if (targetLeaf) {
+      const wasDeferred = Boolean((targetLeaf as unknown as { isDeferred?: boolean }).isDeferred);
       this.app.workspace.setActiveLeaf(targetLeaf, { focus: true });
+      if (wasDeferred) {
+        void (targetLeaf as unknown as { loadIfDeferred?: () => Promise<void> }).loadIfDeferred?.().then(() => {
+          this.syncStickyActiveFileToTracker(true);
+        });
+      }
     }
     this.refreshRailStates(ctx);
     this.applyUnifiedGeometry(ctx);
@@ -2565,6 +2644,7 @@ export class StickySpaceManager {
         await openTarget(leaf);
         this.app.workspace.setActiveLeaf(leaf, { focus: true });
         this.updateFloatMetadata(rec);
+        this.syncStickyActiveFileToTracker(true);
         rec.bw?.show();
         rec.bw?.moveTop();
         rec.bw?.focus();
@@ -2594,6 +2674,7 @@ export class StickySpaceManager {
         await openTarget(newTab);
         this.app.workspace.setActiveLeaf(newTab, { focus: true });
         this.updateFloatMetadata(rec);
+        this.syncStickyActiveFileToTracker(true);
         rec.bw?.show();
         rec.bw?.moveTop();
         rec.bw?.focus();
@@ -2630,6 +2711,7 @@ export class StickySpaceManager {
     await (opened.leaf as unknown as { loadIfDeferred?: () => Promise<void> }).loadIfDeferred?.();
     this.app.workspace.setActiveLeaf(opened.leaf, { focus: true });
     this.updateFloatMetadata(rec);
+    this.syncStickyActiveFileToTracker(true);
     this.scheduleSave();
   }
 
@@ -3116,6 +3198,7 @@ export class StickySpaceManager {
 
     win.addEventListener("focus", () => {
       this.activeFloatId = id;
+      this.syncStickyActiveFileToTracker(false);
     });
     const markFloatTabDrag = (ev: Event) => {
       const target = ev.target as HTMLElement | null;
@@ -3155,6 +3238,7 @@ export class StickySpaceManager {
       if (this.activeFloatId === id) {
         this.activeFloatId = this.floats.length > 0 ? this.floats[this.floats.length - 1].id : null;
       }
+      this.syncStickyActiveFileToTracker(true);
       this.scheduleSave();
     });
     return record;
