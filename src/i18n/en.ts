@@ -27,6 +27,7 @@ export const en: TranslationStrings = {
 
   commands: {
     saveLayout: "Save current Space",
+    saveLayoutDirect: "Save current Space directly",
     openLayouts: "Open switcher",
     openLayoutsRibbon: "Open Window Spaces switcher",
     openLayoutsPanel: "Open as tab panel",

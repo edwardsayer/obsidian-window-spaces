@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach } from "vitest";
-import { I18nManager, initI18n } from "../src/i18n";
+import { I18nManager, initI18n, en, zhTW, zhCN } from "../src/i18n";
 
 describe("Internationalization & Dynamic Locale Detection (i18n.test.ts)", () => {
   let i18n: I18nManager;
@@ -41,5 +41,22 @@ describe("Internationalization & Dynamic Locale Detection (i18n.test.ts)", () =>
     mockApp.vault.config.locale = "en";
     const result = i18n.tWithParams("saveModal.overwriteNotice", { name: "MyLayout" });
     expect(result).toBe("Will overwrite existing space");
+  });
+
+  test("should define identical non-empty translation keys across en, zh-TW, and zh-CN", () => {
+    const flatten = (obj: Record<string, unknown>, prefix = ""): string[] =>
+      Object.entries(obj).flatMap(([k, v]) => {
+        const key = prefix ? `${prefix}.${k}` : k;
+        if (v && typeof v === "object") return flatten(v as Record<string, unknown>, key);
+        expect(typeof v === "string" && v.trim().length > 0, `Empty translation for ${key}`).toBe(true);
+        return [key];
+      });
+
+    const enKeys = flatten(en as unknown as Record<string, unknown>).sort();
+    const twKeys = flatten(zhTW as unknown as Record<string, unknown>).sort();
+    const cnKeys = flatten(zhCN as unknown as Record<string, unknown>).sort();
+
+    expect(twKeys).toEqual(enKeys);
+    expect(cnKeys).toEqual(enKeys);
   });
 });

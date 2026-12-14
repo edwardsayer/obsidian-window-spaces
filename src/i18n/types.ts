@@ -27,7 +27,7 @@ export interface TranslationStrings {
   // 命令
   commands: {
     saveLayout: string;
-    saveLayoutDirect?: string;
+    saveLayoutDirect: string;
     openLayouts: string;
     openLayoutsRibbon: string;
     openLayoutsPanel: string;
