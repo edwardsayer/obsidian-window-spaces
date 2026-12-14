@@ -390,4 +390,216 @@ describe("WindowActiveFileTracker", () => {
     // Teardown
     releaseWorkspaceInterceptor("test-interceptor");
   });
+
+  it("activates routed center leaf and emits file-open after sidebar openFile in popout", async () => {
+    const winPopout = {
+      id: "popout-route",
+      isMockWindow: true,
+      closed: false,
+      document: {
+        hasFocus: () => true,
+        body: { classList: { contains: (c: string) => c === "is-popout-window" } },
+      },
+    } as unknown as Window;
+
+    const fileA = createMockFile("NoteA.md");
+    const fileB = createMockFile("NoteB.md");
+
+    const sideContainerEl = {
+      ownerDocument: { defaultView: winPopout },
+      closest: (sel: string) => (sel === ".window-spaces-sidebar-column" ? {} : null),
+    };
+    const centerContainerEl = {
+      ownerDocument: { defaultView: winPopout },
+      closest: () => null,
+    };
+
+    const sideLeaf = {
+      view: { containerEl: sideContainerEl },
+      containerEl: sideContainerEl,
+      getViewState: () => ({ type: "file-explorer", state: {} }),
+    } as unknown as WorkspaceLeaf;
+
+    const setActiveCalls: Array<{ leaf: WorkspaceLeaf; opts: unknown }> = [];
+    const triggeredEvents: Array<{ name: string; file: TFile | null }> = [];
+    let activeLeafDuringOpenFile: WorkspaceLeaf | null = null;
+    const centerLeaf: any = {
+      view: { containerEl: centerContainerEl, file: fileA, navigation: true },
+      containerEl: centerContainerEl,
+      pinned: false,
+      parent: null,
+      getViewState: () => ({ type: "markdown", state: { file: centerLeaf.view.file?.path } }),
+      openFile: async (f: TFile) => {
+        activeLeafDuringOpenFile = mockWorkspace.activeLeaf;
+        centerLeaf.view.file = f;
+      },
+    };
+
+    const mockWorkspace: any = {
+      activeLeaf: sideLeaf,
+      lastActiveFile: fileB,
+      getLeaf: () => sideLeaf,
+      getMostRecentLeaf: () => sideLeaf,
+      setActiveLeaf: (leaf: WorkspaceLeaf, opts?: unknown) => {
+        mockWorkspace.activeLeaf = leaf;
+        setActiveCalls.push({ leaf, opts });
+      },
+      trigger: (name: string, file: TFile | null) => {
+        triggeredEvents.push({ name, file });
+      },
+      iterateAllLeaves: (cb: (leaf: WorkspaceLeaf) => void) => {
+        cb(sideLeaf);
+        cb(centerLeaf);
+      },
+      getActiveFile: () => null,
+      on: () => ({}),
+      offref: () => {},
+    };
+
+    const testApp = { workspace: mockWorkspace } as unknown as App;
+    const engine = {
+      getActiveLeafInWindow: () => sideLeaf,
+      isLeafInSideColumn: (_w: Window, leaf: WorkspaceLeaf) => leaf === sideLeaf,
+      getCenterLeafSync: () => centerLeaf,
+    } as unknown as PopoutLayoutEngine;
+
+    const origGlobalActiveWindow = (globalThis as { activeWindow?: Window }).activeWindow;
+    (globalThis as { activeWindow?: Window }).activeWindow = winPopout;
+    try {
+      acquireWorkspaceInterceptor(testApp, {
+        id: "test-route-sync",
+        engine,
+      });
+
+      const tracker = getWorkspaceActiveFileTracker(testApp);
+      tracker.trackActiveLeaf(centerLeaf); // popout currently has NoteA cached
+
+      // Simulate FileExplorer click: getLeaf(false) -> openFile(fileB) -> synchronous setActiveLeaf(sideLeaf)
+      const routed = mockWorkspace.getLeaf(false);
+      expect(routed).toBe(centerLeaf);
+      const openPromise = routed.openFile(fileB);
+      mockWorkspace.setActiveLeaf(sideLeaf, { focus: true });
+      await openPromise;
+
+      expect(tracker.getActiveFileForWindow(winPopout)).toBe(fileB);
+      expect(tracker.getLastActiveWindow()).toBe(winPopout);
+      expect(activeLeafDuringOpenFile).toBe(centerLeaf);
+      expect(mockWorkspace.activeLeaf).toBe(centerLeaf);
+      expect(setActiveCalls[setActiveCalls.length - 1]).toEqual({ leaf: centerLeaf, opts: { focus: true } });
+      expect(triggeredEvents).toEqual([{ name: "file-open", file: fileB }]);
+      // Prototype openFile restored after one-shot execution
+      expect(Object.prototype.hasOwnProperty.call(centerLeaf, "openFile")).toBe(true); // centerLeaf defined it as own in mock
+
+      // Keyboard navigation ({ active: false }) updates tracker without stealing focus from sidebar
+      setActiveCalls.length = 0;
+      triggeredEvents.length = 0;
+      mockWorkspace.activeLeaf = sideLeaf;
+      const routed2 = mockWorkspace.getLeaf(false);
+      await routed2.openFile(fileA, { active: false });
+      expect(tracker.getActiveFileForWindow(winPopout)).toBe(fileA);
+      expect(setActiveCalls).toHaveLength(0);
+      expect(mockWorkspace.activeLeaf).toBe(sideLeaf);
+    } finally {
+      (globalThis as { activeWindow?: Window }).activeWindow = origGlobalActiveWindow;
+      releaseWorkspaceInterceptor("test-route-sync");
+    }
+  });
+
+  it("upgrades workspaceInterceptor hooks when an older revision installed first", () => {
+    const nativeGetLeaf = () => ({ native: true });
+    const olderWrapper = () => ({ older: true });
+    const listeners: unknown[] = [];
+    const mockWorkspace: any = {
+      getLeaf: olderWrapper,
+      ensureSideLeaf: async () => ({}),
+      tryTrigger: () => {},
+      getActiveFile: () => null,
+      on: (_n: string, cb: unknown) => {
+        listeners.push(cb);
+        return cb;
+      },
+      offref: (ref: unknown) => {
+        const idx = listeners.indexOf(ref);
+        if (idx >= 0) listeners.splice(idx, 1);
+      },
+      __workspaceInterceptorInstalled: true,
+    };
+    const testApp = { workspace: mockWorkspace } as unknown as App;
+
+    // Seed an older participant's installed state without implementationRevision
+    (globalThis as { __obsidian_workspace_interceptor_state_v1__?: unknown }).__obsidian_workspace_interceptor_state_v1__ = {
+      app: testApp,
+      workspace: mockWorkspace,
+      participants: new Map([["older-plugin", { id: "older-plugin", engine: {} as PopoutLayoutEngine }]]),
+      tracker: new WindowActiveFileTracker(testApp),
+      installed: true,
+      originalMethods: {
+        getLeftLeaf: { hadOwn: false },
+        getRightLeaf: { hadOwn: false },
+        getLeaf: { hadOwn: true, value: nativeGetLeaf },
+        getLeavesOfType: { hadOwn: false },
+        ensureSideLeaf: { hadOwn: true, value: mockWorkspace.ensureSideLeaf },
+        tryTrigger: { hadOwn: true, value: mockWorkspace.tryTrigger },
+        getActiveFile: { hadOwn: true, value: mockWorkspace.getActiveFile },
+      },
+      eventRefs: ["old-ref"],
+    };
+
+    acquireWorkspaceInterceptor(testApp, {
+      id: "newer-plugin",
+      engine: {} as PopoutLayoutEngine,
+    });
+
+    expect(mockWorkspace.getLeaf).not.toBe(olderWrapper);
+    expect(mockWorkspace.__workspaceInterceptorOriginalGetLeaf).toBe(nativeGetLeaf);
+
+    releaseWorkspaceInterceptor("newer-plugin");
+    releaseWorkspaceInterceptor("older-plugin");
+    expect(mockWorkspace.getLeaf).toBe(nativeGetLeaf);
+  });
+
+  it("allows Sticky Float file-open events into Sticky Rail Panels while isolating Main/Normal windows", () => {
+    const createStickyClassWin = (id: string, classes: string[]): Window =>
+      ({
+        id,
+        isMockWindow: true,
+        document: {
+          body: { classList: { contains: (c: string) => classes.includes(c) } },
+        },
+      }) as unknown as Window;
+
+    const mainWin = createStickyClassWin("main", []);
+    const normalPopoutWin = createStickyClassWin("normal", ["is-popout-window"]);
+    const stickyFloatWin = createStickyClassWin("sticky-float", ["is-popout-window", "window-spaces-sticky-float-win"]);
+    const stickyRightRailWin = createStickyClassWin("sticky-rail-right", ["is-popout-window", "window-spaces-sticky-rail-panel-win"]);
+
+    const noteInFloat = createMockFile("FloatNote.md");
+    const staleNoteInOutline = createMockFile("MainStaleNote.md");
+    const mainFile = createMockFile("MainNote.md");
+
+    const floatLeaf = createMockLeaf(stickyFloatWin, noteInFloat);
+    const outlineLeaf = createMockLeaf(stickyRightRailWin, staleNoteInOutline);
+    const mainOutlineLeaf = createMockLeaf(mainWin);
+    const normalOutlineLeaf = createMockLeaf(normalPopoutWin);
+
+    const tracker = new WindowActiveFileTracker(mockApp);
+    tracker.setWindowActiveFile(stickyRightRailWin, noteInFloat);
+
+    // When active leaf is in Sticky Float, Sticky Rail Panel processes file-open,
+    // while Main Window and Normal Popout remain isolated.
+    tracker.trackActiveLeaf(floatLeaf);
+    expect(tracker.shouldProcessFileOpen(outlineLeaf)).toBe(true);
+    expect(tracker.shouldProcessFileOpen(mainOutlineLeaf)).toBe(false);
+    expect(tracker.shouldProcessFileOpen(normalOutlineLeaf)).toBe(false);
+
+    // Even when Sticky Right Rail's outline leaf (with stale view.file) is activeLeaf,
+    // getActiveFileForWindow returns the synced Float note rather than the stale outline.file.
+    (mockApp.workspace as { activeLeaf: WorkspaceLeaf }).activeLeaf = outlineLeaf;
+    expect(tracker.getActiveFileForWindow(stickyRightRailWin)).toBe(noteInFloat);
+
+    // When Main Window becomes active, Sticky Rail Panel ignores Main Window's file-open.
+    tracker.trackActiveLeaf(createMockLeaf(mainWin, mainFile));
+    expect(tracker.shouldProcessFileOpen(outlineLeaf)).toBe(false);
+    expect(tracker.shouldProcessFileOpen(mainOutlineLeaf)).toBe(true);
+  });
 });
