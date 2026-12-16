@@ -21,6 +21,7 @@ import {
   applyBoundsWithTolerance,
   computeEdgeSnap,
   computeNonOverlappingIconPos,
+  computeSafeInwardRailRect,
   ElectronBrowserWindow,
   isWithinBoundsTolerance,
   readEdgeSnapThreshold,
@@ -731,6 +732,152 @@ describe("stickyCompat & tool-view Space Router rules", () => {
       hasFocusSpy.mockRestore();
       mgr.prepareAppQuit();
       mgr.onunload();
+    }
+  });
+
+  it("computeSafeInwardRailRect places rails cleanly inside the monitor away from cross-display edges", () => {
+    const workArea = { x: 0, y: 0, width: 2752, height: 1104 };
+    const rightHop = computeSafeInwardRailRect("right", workArea, 40, 338, 230);
+    expect(rightHop.width).toBe(120);
+    expect(rightHop.x).toBe(2512);
+    expect(rightHop.x + rightHop.width).toBeLessThanOrEqual(workArea.width - 120);
+
+    const leftWorkArea = { x: 1152, y: 0, width: 2752, height: 1104 };
+    const leftHop = computeSafeInwardRailRect("left", leftWorkArea, 40, 338, 230);
+    expect(leftHop.x).toBe(1272);
+    expect(leftHop.x).toBeGreaterThanOrEqual(leftWorkArea.x + 120);
+  });
+
+  it("scheduleRailDpiSettle hops inward first when a boundary rail starts on an adjacent higher-DPI display, then aligns flush once DPI settles", async () => {
+    const { StickySpaceManager } = await import("../src/sticky/stickySpace");
+    vi.useFakeTimers();
+    const origRequire = (window as unknown as { require?: unknown }).require;
+    const primaryDisplay = { id: 541711524, workArea: { x: 0, y: 0, width: 2752, height: 1104 }, scaleFactor: 1.25 };
+    const secondaryDisplay = { id: 4111295707, workArea: { x: 2752, y: 0, width: 1152, height: 672 }, scaleFactor: 2.5 };
+    (window as unknown as { require?: (id: string) => unknown }).require = (id: string) => {
+      if (id === "electron") {
+        return {
+          remote: {
+            screen: {
+              getPrimaryDisplay: () => primaryDisplay,
+              getAllDisplays: () => [primaryDisplay, secondaryDisplay],
+            },
+          },
+        };
+      }
+      return {};
+    };
+
+    try {
+      const mgr = new StickySpaceManager(
+        {
+          workspace: {
+            on: () => ({}),
+            offref: () => {},
+            iterateAllLeaves: () => {},
+          },
+          vault: { getConfig: () => "hidden", getAbstractFileByPath: () => null },
+          setting: {},
+        } as never,
+        {
+          getSpaces: () => [],
+          getDefaultRailItems: () => [],
+          isGlobalRouteViewsEnabled: () => false,
+          saveSpaces: async () => {},
+          loadLegacyPluginData: async () => null,
+          clearLegacyStickyData: async () => {},
+          getWindowId: () => null,
+          isRestoringLayout: () => false,
+          generateId: () => "sticky-dpi-hop-test",
+        },
+      );
+
+      let currentDpr = 2.5;
+      let currentBounds = { x: 2734, y: 100, width: 42, height: 339 };
+      const setBoundsCalls: Array<Record<string, number>> = [];
+      const fakeBw = {
+        getBounds: () => ({ ...currentBounds }),
+        setBounds: (next: Partial<{ x: number; y: number; width: number; height: number }>) => {
+          const merged = { ...currentBounds, ...next };
+          setBoundsCalls.push(merged);
+          currentBounds = merged;
+          // Simulate Windows WM_DPICHANGED: only switches to 1.25 when the window moves cleanly inside [0..2752].
+          if (merged.x + merged.width <= 2700) {
+            currentDpr = 1.25;
+          }
+        },
+        setMinimumSize: vi.fn(),
+        setResizable: vi.fn(),
+        setOpacity: vi.fn(),
+        moveTop: vi.fn(),
+        show: vi.fn(),
+        hide: vi.fn(),
+        focus: vi.fn(),
+        setSkipTaskbar: vi.fn(),
+        setAlwaysOnTop: vi.fn(),
+      } as unknown as ElectronBrowserWindow;
+
+      const doc = document.implementation.createHTMLDocument("rail");
+      const fakeWin = {
+        closed: false,
+        document: doc,
+        get devicePixelRatio() {
+          return currentDpr;
+        },
+        getComputedStyle: () => ({ getPropertyValue: () => "44px" }),
+      } as unknown as Window;
+
+      const internal = mgr as unknown as {
+        state: ReturnType<typeof createDefaultStickyLayoutData>;
+        rails: {
+          right: {
+            side: "right";
+            win: Window | null;
+            bw: ElectronBrowserWindow | null;
+            railY: number;
+            railContentHeight: number;
+            railMinWidth: number;
+            hovered: boolean;
+            panelOpen: boolean;
+            panelPinned: boolean;
+            dpiSettleTimers: number[];
+            items: ActivityBarItem[];
+          };
+        };
+        scheduleRailDpiSettle(ctx: unknown): void;
+      };
+      internal.state.rightRail = {
+        offsetYRatio: 0.3,
+        displayId: 541711524,
+        autoHide: false,
+      };
+      internal.rails.right.win = fakeWin;
+      internal.rails.right.bw = fakeBw;
+      internal.rails.right.railContentHeight = 338;
+
+      internal.scheduleRailDpiSettle(internal.rails.right);
+      // First step must hop inward away from 2752 boundary, NOT snap straight to edge at dpr=2.5
+      expect(setBoundsCalls.length).toBe(1);
+      expect(setBoundsCalls[0].x).toBe(2512);
+      expect(setBoundsCalls[0].width).toBe(120);
+      expect(currentDpr).toBe(1.25);
+
+      // After 180ms settle, rail snaps flush to primary display right edge at 1.25x DPI
+      vi.advanceTimersByTime(180);
+      const last = setBoundsCalls[setBoundsCalls.length - 1];
+      expect(last.x + last.width).toBeLessThanOrEqual(2752);
+      expect(last.width).toBe(40);
+      expect(currentDpr).toBe(1.25);
+
+      mgr.prepareAppQuit();
+      mgr.onunload();
+    } finally {
+      vi.useRealTimers();
+      if (origRequire === undefined) {
+        delete (window as unknown as { require?: unknown }).require;
+      } else {
+        (window as unknown as { require?: unknown }).require = origRequire;
+      }
     }
   });
 });

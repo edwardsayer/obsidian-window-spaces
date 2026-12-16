@@ -56,6 +56,7 @@ import {
   cloneRect,
   computeEdgeSnap,
   computeNonOverlappingIconPos,
+  computeSafeInwardRailRect,
   getBrowserWindow,
   getCursorScreenPoint,
   getDisplayForPoint,
@@ -411,6 +412,11 @@ export class StickySpaceManager {
     const height = expandedOnOpen ? Math.max(ctx.railContentHeight || RAIL_HEIGHT_FALLBACK, PANEL_HEIGHT_DEFAULT) : (ctx.railContentHeight || RAIL_HEIGHT_FALLBACK);
     const hasAdjacent = hasAdjacentDisplayAtEdge(resolvedDisplayId, side, y, height);
     const hasBeyond = hasAnyDisplayBeyondEdge(resolvedDisplayId, side);
+    if (hasBeyond) {
+      // Avoid creating or initializing a hidden window straddling a mixed-DPI monitor edge;
+      // scheduleRailDpiSettle snaps it flush after the window is shown on the target display.
+      return computeSafeInwardRailRect(side, workArea, width, height, y);
+    }
     const maxSafeOffscreen = hasAdjacent ? 0 : (hasBeyond ? Math.max(0, Math.floor(ctx.railMinWidth / 2) - 1) : Math.max(0, ctx.railMinWidth - collapsedW));
     const offscreen = Math.min(Math.max(0, ctx.railMinWidth - collapsedW), maxSafeOffscreen);
     let x: number;
@@ -745,10 +751,17 @@ export class StickySpaceManager {
         ctx.panelOpen = Boolean(railState.panelPinned && railState.panelOpen);
         this.reclaimNativeSidebarTabs(ctx, targetWin);
       } else {
-        const initX = side === "right" ? workArea.x + workArea.width - ribbonW : workArea.x;
+        const initRect = hasAnyDisplayBeyondEdge(railState.displayId, side)
+          ? computeSafeInwardRailRect(side, workArea, ribbonW, RAIL_HEIGHT_FALLBACK, ctx.railY, 360, 400)
+          : {
+              x: side === "right" ? workArea.x + workArea.width - ribbonW : workArea.x,
+              y: ctx.railY,
+              width: ribbonW,
+              height: RAIL_HEIGHT_FALLBACK,
+            };
         const opened = await openBlankPopout(
           this.app,
-          { x: initX, y: ctx.railY, width: ribbonW, height: RAIL_HEIGHT_FALLBACK },
+          initRect,
           () => {
             this.pendingStickyRailSide = side;
           },
@@ -797,6 +810,9 @@ export class StickySpaceManager {
         }
       } finally {
         this.deferredRailShowMap.get(targetWin)?.release(!targetWin.closed);
+      }
+      if (!targetWin.closed) {
+        this.scheduleRailDpiSettle(ctx);
       }
 
       targetWin.addEventListener("beforeunload", () => {
@@ -2255,7 +2271,7 @@ export class StickySpaceManager {
       dragging = false;
       win.document.body.classList.remove(STICKY_RAIL_DRAGGING_CLASS);
       const pt = getPointerDip(ev);
-      const { workArea, displayId } = getDisplayForPoint(pt);
+      const { workArea, displayId, scaleFactor } = getDisplayForPoint(pt);
       const height = ctx.panelOpen ? Math.max(ctx.railContentHeight, PANEL_HEIGHT_DEFAULT) : ctx.railContentHeight;
       const maxY = workArea.y + workArea.height - height;
       const clampedY = Math.max(workArea.y, Math.min(maxY, ctx.railY));
@@ -2269,7 +2285,11 @@ export class StickySpaceManager {
         ctx.hovered = false;
         ctx.suppressHoverUntil = Date.now() + 260;
       }
-      if (displayId !== previousDisplayId) {
+      const dprMismatch =
+        typeof scaleFactor === "number" &&
+        scaleFactor > 0 &&
+        Math.abs(win.devicePixelRatio - scaleFactor) > 0.05;
+      if (displayId !== previousDisplayId || dprMismatch) {
         this.scheduleRailDpiSettle(ctx);
       } else {
         this.applyUnifiedGeometry(ctx);
@@ -2505,6 +2525,23 @@ export class StickySpaceManager {
     ctx.bw.moveTop();
   }
 
+  private isRailBoundaryDpiMismatch(
+    ctx: RailSideContext,
+    metrics: ReturnType<typeof getDisplayMetrics>,
+  ): boolean {
+    if (!ctx.win || ctx.win.closed || !ctx.bw) return false;
+    if (!hasAnyDisplayBeyondEdge(metrics.displayId, ctx.side)) return false;
+    const expectedScale = metrics.scaleFactor;
+    const dprMismatch =
+      typeof expectedScale === "number" &&
+      expectedScale > 0 &&
+      Math.abs(ctx.win.devicePixelRatio - expectedScale) > 0.05;
+    const live = cloneRect(ctx.bw.getBounds());
+    const crossedRight = ctx.side === "right" && live.x + live.width > metrics.workArea.x + metrics.workArea.width + 4;
+    const crossedLeft = ctx.side === "left" && live.x < metrics.workArea.x - 4;
+    return dprMismatch || crossedRight || crossedLeft;
+  }
+
   /**
    * 螢幕熱插拔或拖曳換螢幕後，立即套用目標螢幕幾何，並在 180ms 後做一次靜默檢查
    * （僅當 Windows/Chromium 完成 WM_DPICHANGED 後 DPR 或交界越線時才補調，避免視覺抖動）。
@@ -2525,20 +2562,61 @@ export class StickySpaceManager {
       this.applyUnifiedGeometry(ctx);
     };
 
+    const hopInsideTargetDisplay = () => {
+      if (!ctx.bw || !ctx.win || ctx.win.closed) return;
+      const liveState = this.getRailState(ctx.side);
+      const liveMetrics = getDisplayMetrics(liveState.displayId);
+      liveState.displayId = liveMetrics.displayId;
+      const ribbonW = readRibbonWidth(ctx.win.document);
+      const targetW = ctx.panelOpen
+        ? ribbonW + (this.state.panelWidth || STICKY_DEFAULT_PANEL_WIDTH)
+        : ribbonW;
+      const targetH = ctx.panelOpen
+        ? Math.max(ctx.railContentHeight, PANEL_HEIGHT_DEFAULT)
+        : ctx.railContentHeight;
+      const maxSpan = Math.max(0, liveMetrics.workArea.height - ctx.railContentHeight);
+      ctx.railY = liveMetrics.workArea.y + Math.round(maxSpan * liveState.offsetYRatio);
+      const hopRect = computeSafeInwardRailRect(ctx.side, liveMetrics.workArea, targetW, targetH, ctx.railY);
+      ctx.bw.setBounds(hopRect);
+    };
+
     const initialDpr = ctx.win.devicePixelRatio;
-    applyForCurrentDisplay();
+    const initialMetrics = getDisplayMetrics(this.getRailState(ctx.side).displayId);
+    let hopped = false;
+
+    // If a boundary rail starts or lands on an adjacent higher-DPI monitor, stepping flush to
+    // the edge in one call keeps half its physical width across the boundary (no WM_DPICHANGED).
+    // Hop safely inside the target display first so Windows switches DPI before aligning flush.
+    if (this.isRailBoundaryDpiMismatch(ctx, initialMetrics)) {
+      hopped = true;
+      hopInsideTargetDisplay();
+    } else {
+      applyForCurrentDisplay();
+    }
 
     const timer = window.setTimeout(() => {
       ctx.dpiSettleTimers = ctx.dpiSettleTimers.filter((t) => t !== timer);
       if (!ctx.bw || !ctx.win || ctx.win.closed) return;
+      if (ctx.win.document.body.classList.contains(STICKY_RAIL_DRAGGING_CLASS)) return;
       const liveState = this.getRailState(ctx.side);
       const liveMetrics = getDisplayMetrics(liveState.displayId);
       const live = cloneRect(ctx.bw.getBounds());
       const dprChanged = ctx.win.devicePixelRatio !== initialDpr;
       const crossedRight = ctx.side === "right" && live.x + live.width > liveMetrics.workArea.x + liveMetrics.workArea.width;
       const crossedLeft = ctx.side === "left" && live.x < liveMetrics.workArea.x && hasAnyDisplayBeyondEdge(liveMetrics.displayId, "left");
-      if (dprChanged || crossedRight || crossedLeft) {
+      if (hopped || dprChanged || crossedRight || crossedLeft) {
         applyForCurrentDisplay();
+        if (!hopped && this.isRailBoundaryDpiMismatch(ctx, liveMetrics)) {
+          hopped = true;
+          hopInsideTargetDisplay();
+          const recoveryTimer = window.setTimeout(() => {
+            ctx.dpiSettleTimers = ctx.dpiSettleTimers.filter((t) => t !== recoveryTimer);
+            if (!ctx.bw || !ctx.win || ctx.win.closed) return;
+            if (ctx.win.document.body.classList.contains(STICKY_RAIL_DRAGGING_CLASS)) return;
+            applyForCurrentDisplay();
+          }, 180);
+          ctx.dpiSettleTimers.push(recoveryTimer);
+        }
       }
     }, 180);
     ctx.dpiSettleTimers.push(timer);

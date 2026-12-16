@@ -26,6 +26,7 @@ export interface DisplayMetrics {
   workArea: StickyRect;
   hasLeftAdjacent: boolean;
   hasRightAdjacent: boolean;
+  scaleFactor?: number;
 }
 
 export function cloneRect(r: StickyRect): StickyRect {
@@ -120,6 +121,7 @@ export function computeEdgeSnap(
 interface ElectronDisplay {
   id: number;
   workArea: StickyRect;
+  scaleFactor?: number;
 }
 
 interface ElectronScreen {
@@ -143,6 +145,9 @@ function getElectronScreen(): ElectronScreen | null {
 }
 
 function fallbackDisplayMetrics(): DisplayMetrics {
+  const dpr = typeof window !== "undefined" && Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0
+    ? window.devicePixelRatio
+    : undefined;
   return {
     displayId: null,
     workArea: {
@@ -153,6 +158,7 @@ function fallbackDisplayMetrics(): DisplayMetrics {
     },
     hasLeftAdjacent: false,
     hasRightAdjacent: false,
+    ...(dpr !== undefined ? { scaleFactor: dpr } : {}),
   };
 }
 
@@ -168,7 +174,42 @@ function buildDisplayMetrics(target: ElectronDisplay, all: ElectronDisplay[]): D
     const wa = cloneRect(d.workArea);
     return Math.abs(wa.x - (workArea.x + workArea.width)) <= 4 && wa.y < workArea.y + workArea.height && wa.y + wa.height > workArea.y;
   });
-  return { displayId: target.id, workArea, hasLeftAdjacent, hasRightAdjacent };
+  const scaleFactor = typeof target.scaleFactor === "number" && Number.isFinite(target.scaleFactor) && target.scaleFactor > 0
+    ? target.scaleFactor
+    : undefined;
+  return {
+    displayId: target.id,
+    workArea,
+    hasLeftAdjacent,
+    hasRightAdjacent,
+    ...(scaleFactor !== undefined ? { scaleFactor } : {}),
+  };
+}
+
+/**
+ * Computes a temporary or initial rail bounds rectangle safely inside `workArea`
+ * away from a cross-display boundary so Windows completes `WM_DPICHANGED` before
+ * edge alignment.
+ */
+export function computeSafeInwardRailRect(
+  side: "left" | "right",
+  workArea: StickyRect,
+  width: number,
+  height: number,
+  y: number,
+  minWidth = 120,
+  minInset = 240,
+): StickyRect {
+  const safeW = Math.min(workArea.width, Math.max(width, minWidth));
+  const safeH = Math.min(workArea.height, Math.max(1, height));
+  const maxX = workArea.x + Math.max(0, workArea.width - safeW);
+  const maxY = workArea.y + Math.max(0, workArea.height - safeH);
+  const safeY = Math.max(workArea.y, Math.min(maxY, Math.round(y)));
+  const inset = Math.min(Math.round(workArea.width / 2), Math.max(minInset, safeW * 2));
+  const x = side === "right"
+    ? Math.max(workArea.x, Math.min(maxX, workArea.x + workArea.width - inset))
+    : Math.max(workArea.x, Math.min(maxX, workArea.x + Math.max(0, inset - safeW)));
+  return { x, y: safeY, width: safeW, height: safeH };
 }
 
 export function getDisplayMetrics(preferredDisplayId: number | null = null): DisplayMetrics {
