@@ -30,6 +30,7 @@ import {
   sortViewTypesByLabel,
 } from "./viewRegistry";
 import { canRemoveActivityBarItem } from "../settingsActivityBar";
+import { PopoutNativeRibbon } from "./nativeRibbon";
 import { isSpaceEmoji, resolveSpaceIcon } from "../spaceVisuals";
 import {
   computeFrameCornerRadiusPx,
@@ -106,15 +107,30 @@ export class PopoutActivityBarManager {
   private originalDetach: ((...args: unknown[]) => unknown) | null = null;
   private interceptedLeafProto: { detach?: (...args: unknown[]) => unknown } | null = null;
 
+  /** "Native ribbon" popout chrome (settings.popoutChrome === "ribbon"). */
+  private nativeRibbon: PopoutNativeRibbon;
+
   constructor(plugin: { app: App; settings: WindowSettings; saveSettings?: () => Promise<void> }, engine: PopoutLayoutEngine) {
     this.app = plugin.app;
     this.plugin = plugin;
     this.engine = engine;
+    this.nativeRibbon = new PopoutNativeRibbon(plugin.app, {
+      isSideAvailable: (win, side) => this.isSideVisibleForWindow(win, side),
+      isSideOpen: (win, side) =>
+        this.engine.getColumnElement(win, side) !== null && !this.engine.isColumnHidden(win, side),
+      toggleSide: (win, side) => void this.toggleColumn(win, side),
+      showSideMenu: (win, evt, side) => this.showActivityBarContextMenu(win, evt, side),
+    });
     this.installDetachGuard();
   }
 
   get settings(): WindowSettings {
     return this.plugin.settings;
+  }
+
+  /** Whether popouts use the main-window-style ribbon instead of the two Activity Bars. */
+  usesNativeRibbon(): boolean {
+    return this.settings.popoutChrome === "ribbon";
   }
 
   isEnabled(): boolean {
@@ -207,7 +223,8 @@ export class PopoutActivityBarManager {
     }
 
     await this.waitForLayoutFrame(win);
-    if (this.settings.createAllSidebarViews === true) {
+    // The native ribbon has no view buttons, so its sidebars need every view as a tab.
+    if (this.settings.createAllSidebarViews === true || this.usesNativeRibbon()) {
       if (leftVisible) await this.createAllSidebarViews(win, "left");
       if (rightVisible) await this.createAllSidebarViews(win, "right");
     }
@@ -1116,6 +1133,7 @@ export class PopoutActivityBarManager {
       bars.right.remove();
       bars.spaceIdentity.remove();
     }
+    this.nativeRibbon.remove(win);
     this.barsByWindow.delete(win);
     this.injectedWindows.delete(win);
     const cols = this.engine.getTopLevelColumnElements(win);
@@ -1169,6 +1187,7 @@ export class PopoutActivityBarManager {
       this.interceptedLeafProto = null;
     }
     Array.from(this.injectedWindows).forEach((win) => this.cleanupWindow(win));
+    this.nativeRibbon.destroy();
   }
 
   /** 重新注入並渲染所有存活 Popout，並清理已關閉視窗的殘留（layout-change 時呼叫）。 */
@@ -1460,15 +1479,20 @@ export class PopoutActivityBarManager {
     if (body) {
       const leftVisible = this.isSideVisibleForWindow(win, "left");
       const rightVisible = this.isSideVisibleForWindow(win, "right");
+      // With the native ribbon the left strip is always occupied (by the ribbon); the right bar is hidden by CSS.
+      const ribbon = this.usesNativeRibbon();
+      const leftStrip = leftVisible || ribbon;
       bars.spaceIdentity.classList.toggle(
         "window-spaces-space-identity-drag-region",
-        !leftVisible,
+        !leftStrip,
       );
-      body.classList.toggle("window-spaces-has-left-activity", leftVisible);
+      body.classList.toggle("window-spaces-has-left-activity", leftStrip);
       body.classList.toggle("window-spaces-has-right-activity", rightVisible);
-      body.classList.toggle("window-spaces-left-activity-hidden", !leftVisible);
+      body.classList.toggle("window-spaces-left-activity-hidden", !leftStrip);
       body.classList.toggle("window-spaces-right-activity-hidden", !rightVisible);
-      this.updateTabHeaderAvoidance(win, leftVisible);
+      this.updateTabHeaderAvoidance(win, leftStrip);
+      if (ribbon) this.nativeRibbon.render(win);
+      else this.nativeRibbon.remove(win);
     }
     this.renderBar(bars, win, "left");
     this.renderBar(bars, win, "right");
@@ -1577,6 +1601,7 @@ export class PopoutActivityBarManager {
   updateActiveStates(win: Window): void {
     const bars = this.barsByWindow.get(win);
     if (!bars) return;
+    this.nativeRibbon.updateToggles(win);
 
     this.syncSidebarColumnClasses(win);
     // 拖曳 tab 後 Obsidian 會非同步重建頂層欄位結構（例如把 workspace-tabs 拆成

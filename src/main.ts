@@ -80,6 +80,7 @@ function createDefaultSettings(): WindowSettings {
     nativePopoutPolicy: "status-bar-only",
     urlPopoutPolicy: "disabled",
     createAllSidebarViews: false,
+    popoutChrome: "activity-bars",
   };
 }
 

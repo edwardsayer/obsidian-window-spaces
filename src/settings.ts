@@ -169,6 +169,18 @@ export class WindowSpacesSettingTab extends PluginSettingTab {
             },
           },
           {
+            name: t("settings.popoutChrome"),
+            desc: t("settings.popoutChromeDesc"),
+            control: {
+              type: "dropdown",
+              key: "popoutChrome",
+              options: {
+                "activity-bars": t("settings.popoutChromeActivityBars"),
+                ribbon: t("settings.popoutChromeRibbon"),
+              },
+            },
+          },
+          {
             name: t("settings.createAllSidebarViews"),
             desc: t("settings.createAllSidebarViewsDesc"),
             control: { type: "toggle", key: "createAllSidebarViews" }
@@ -243,7 +255,8 @@ export class WindowSpacesSettingTab extends PluginSettingTab {
       key === "popoutAccents.splitter" ||
       key === "popoutAccents.activityBar" ||
       key === "defaultBorderInset" ||
-      key === "defaultShowFoldedCorner"
+      key === "defaultShowFoldedCorner" ||
+      key === "popoutChrome"
     ) {
       this.plugin.activityBars.refreshAll();
       if (key === "showLayoutStatusBar" || key.startsWith("popoutAccents.")) {
