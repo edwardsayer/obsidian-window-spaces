@@ -1487,6 +1487,20 @@ body.is-popout-window.is-popout-window .workspace-tabs.workspace-tabs .workspace
   padding-left: calc(var(--window-spaces-activity-bar-width, 44px) + var(--tab-container-padding-left, 8px));
 }
 
+/* macOS frameless popouts: the traffic lights (close / minimise / zoom) sit at the top-left, inside Obsidian's
+   --frame-left-space (≈80px), over the left Activity Bar's header cell. Move the Space identity to just past
+   them so it stays visible and clickable. With the left Activity Bar shown, Obsidian's own top-left tab header
+   padding (--frame-left-space + 8px, measured from the root split that starts after the bar) already leaves
+   exactly this slot free. With the bar hidden, the first tab header must clear the traffic lights as well as
+   the identity. Full screen hides the traffic lights, so the base rules apply there. */
+body.mod-macos.is-hidden-frameless:not(.is-fullscreen).is-popout-window .window-spaces-space-identity {
+  left: var(--frame-left-space, 80px);
+}
+
+body.mod-macos.is-hidden-frameless:not(.is-fullscreen).is-popout-window .workspace-tabs.workspace-tabs .workspace-tab-header-container.window-spaces-space-identity-tab-header {
+  padding-left: calc(var(--frame-left-space, 80px) + var(--window-spaces-activity-bar-width, 44px) + var(--tab-container-padding-left, 8px));
+}
+
 
 /* 折角與外框共用外輪廓；最大化、全螢幕時維持直角。 */
 body.is-popout-window.has-window-space-border {
