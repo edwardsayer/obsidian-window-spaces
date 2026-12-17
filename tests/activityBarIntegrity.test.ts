@@ -1008,6 +1008,47 @@ describe("sidebar tab detach guard and navigation fallback", () => {
     teardown(env);
   });
 
+  test("detach guard lets every leaf go when Obsidian closes the popout", () => {
+    const env = buildEnv();
+    const popoutDoc = document.implementation.createHTMLDocument("popout");
+    popoutDoc.body.classList.add("is-popout-window");
+    const popoutWin = { document: popoutDoc, closed: false } as unknown as Window;
+    Object.defineProperty(popoutDoc, "defaultView", { value: popoutWin });
+
+    const workspaceWindow = { win: popoutWin, parent: {} };
+    const floatingSplit = { children: [workspaceWindow] };
+    (env.manager as any).app.workspace.floatingSplit = floatingSplit;
+
+    const leftCol = popoutDoc.createElement("div");
+    leftCol.classList.add("workspace-tabs", "window-spaces-sidebar-column", "mod-left-split");
+    const leaf = Object.create(WorkspaceLeaf.prototype);
+    leaf.id = "sole-sidebar-leaf";
+    leaf.win = popoutWin;
+    leaf.containerEl = popoutDoc.createElement("div");
+    leaf.view = { containerEl: popoutDoc.createElement("div") };
+    leaf.getViewState = () => ({ type: "file-explorer" });
+    leaf.getContainer = () => workspaceWindow;
+    leftCol.appendChild(leaf.containerEl);
+    popoutDoc.body.appendChild(env.rootEl);
+    env.rootEl.appendChild(leftCol);
+    env.leaves.push(leaf);
+
+    const originalDetachSpy = vi.fn();
+    (env.manager as any).originalDetach = originalDetachSpy;
+
+    // Window still open: the last sidebar tab is protected.
+    leaf.detach();
+    expect(originalDetachSpy).not.toHaveBeenCalled();
+
+    // WorkspaceWindow.close() removes the window from floatingSplit, then detaches its leaves.
+    floatingSplit.children = [];
+    workspaceWindow.parent = null as any;
+    leaf.detach();
+    expect(originalDetachSpy).toHaveBeenCalledTimes(1);
+
+    teardown(env);
+  });
+
   test("canLeafAcceptNavigation rejects navigation for outline/non-navigable/pinned views", () => {
     const env = buildEnv();
 
