@@ -171,6 +171,8 @@ export const zhCN: TranslationStrings = {
     popoutChromeDesc: "Activity Bar：Window Spaces 左右两侧的视图按钮列。原生功能区：与主窗口相同的左侧功能区（侧栏开关与功能区按钮），所有侧栏视图以标签页打开",
     popoutChromeActivityBars: "Activity Bar",
     popoutChromeRibbon: "原生功能区",
+    popoutWebViewerStartUrl: "弹出窗口网页查看器起始页",
+    popoutWebViewerStartUrlDesc: "新弹出窗口侧栏中的网页查看器打开的页面。留空则使用主窗口网页查看器所在网站的首页",
     policyFull: "完整开启（侧边栏与状态栏）",
     policyStatusBarOnly: "仅启用状态栏",
     policyDisabled: "完全禁用",

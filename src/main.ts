@@ -81,6 +81,7 @@ function createDefaultSettings(): WindowSettings {
     urlPopoutPolicy: "disabled",
     createAllSidebarViews: false,
     popoutChrome: "activity-bars",
+    popoutWebViewerStartUrl: "",
   };
 }
 

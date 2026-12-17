@@ -175,6 +175,8 @@ export interface TranslationStrings {
     popoutChromeDesc: string;
     popoutChromeActivityBars: string;
     popoutChromeRibbon: string;
+    popoutWebViewerStartUrl: string;
+    popoutWebViewerStartUrlDesc: string;
     policyFull: string;
     policyStatusBarOnly: string;
     policyDisabled: string;

@@ -173,6 +173,8 @@ export const en: TranslationStrings = {
     popoutChromeDesc: "Activity Bars: Window Spaces' left and right bars of view buttons. Native ribbon: a left ribbon like the main window's (sidebar toggles plus your ribbon actions), with every sidebar view opened as a tab",
     popoutChromeActivityBars: "Activity Bars",
     popoutChromeRibbon: "Native ribbon",
+    popoutWebViewerStartUrl: "Popout Web Viewer start page",
+    popoutWebViewerStartUrlDesc: "Page that Web Viewer tabs open in a new popout's sidebar. Leave empty to use the home page of the site the main window's Web Viewer is on",
     policyFull: "Full (Sidebars & Status Bar)",
     policyStatusBarOnly: "Status bar only",
     policyDisabled: "Disabled",

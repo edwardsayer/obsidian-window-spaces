@@ -245,6 +245,8 @@ export interface WindowSettings {
   createAllSidebarViews?: boolean;
   /** Popout chrome: Window Spaces' Activity Bars (default) or a main-window-style ribbon with sidebar tabs. */
   popoutChrome?: PopoutChromeMode;
+  /** Start page for Web Viewer tabs created in a new popout's sidebar. Empty: the home page of the main window's site. */
+  popoutWebViewerStartUrl?: string;
 }
 
 export type PopoutChromeMode = "activity-bars" | "ribbon";
