@@ -167,6 +167,8 @@ export const zhTW: TranslationStrings = {
     urlPopoutPolicyDesc: "當彈出的視窗為網址（如 OpenID/OAuth 登入或網頁檢視）時的 Window Space 行為",
     createAllSidebarViews: "開窗時建立所有側欄視圖",
     createAllSidebarViewsDesc: "新彈出視窗開啟時，將 Activity Bar 的所有視圖建立為側欄分頁，而非首次點擊時才建立",
+    popoutWebViewerStartUrl: "彈出視窗網頁檢視器起始頁",
+    popoutWebViewerStartUrlDesc: "新彈出視窗側欄中的網頁檢視器開啟的頁面。留空則使用主視窗網頁檢視器所在網站的首頁",
     policyFull: "完整開啟（側邊欄與狀態列）",
     policyStatusBarOnly: "僅啟用狀態列",
     policyDisabled: "完全禁用",

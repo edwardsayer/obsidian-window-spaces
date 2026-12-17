@@ -174,6 +174,11 @@ export class WindowSpacesSettingTab extends PluginSettingTab {
             control: { type: "toggle", key: "createAllSidebarViews" }
           },
           {
+            name: t("settings.popoutWebViewerStartUrl"),
+            desc: t("settings.popoutWebViewerStartUrlDesc"),
+            render: (setting) => this.renderPopoutWebViewerStartUrlSetting(setting)
+          },
+          {
             name: t("settings.autoSaveEnabled"),
             desc: t("settings.autoSaveDescription"),
             control: { type: "toggle", key: "autoSave" }
@@ -250,6 +255,17 @@ export class WindowSpacesSettingTab extends PluginSettingTab {
         this.plugin.manager.refreshLayoutLabels();
       }
     }
+  }
+
+  private renderPopoutWebViewerStartUrlSetting(s: Setting): void {
+    s.addText((text) => {
+      text.setPlaceholder("https://example.com/");
+      text.setValue(this.plugin.settings.popoutWebViewerStartUrl ?? "");
+      text.onChange(async (val) => {
+        this.plugin.settings.popoutWebViewerStartUrl = val.trim();
+        await this.plugin.saveSettings();
+      });
+    });
   }
 
   private renderDefaultIconSetting(s: Setting): void {

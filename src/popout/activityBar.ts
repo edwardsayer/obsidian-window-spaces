@@ -83,6 +83,17 @@ function isDetachableLeafPrototype(value: unknown): value is DetachableLeafProto
  * 欄位隱藏由 `PopoutLayoutEngine` 的 CSS display 機制處理。
  * 另外在左上角注入可拖曳移動視窗的 drag handle。
  */
+/** The URL if it is an http(s) address, else null. */
+function webPageUrl(value: unknown): string | null {
+  if (typeof value !== "string" || value.trim() === "") return null;
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Starting state for a new popout sidebar view, derived from the main window's view of the same type, or null to
  * leave the view as created. Web Viewer: the site's home page (origin + "/"), in the same mode.
@@ -319,6 +330,11 @@ export class PopoutActivityBarManager {
         mainStates.set(viewState.type, state);
       }
     });
+    const startUrl = webPageUrl(this.settings.popoutWebViewerStartUrl);
+    if (startUrl) {
+      const mode = mainStates.get("webviewer")?.mode;
+      mainStates.set("webviewer", typeof mode === "string" ? { url: startUrl, mode } : { url: startUrl });
+    }
     if (mainStates.size === 0) return;
 
     for (const item of items) {

@@ -169,6 +169,8 @@ export const en: TranslationStrings = {
     urlPopoutPolicyDesc: "Behavior on popout windows displaying URLs, such as OpenID/OAuth logins or web viewers",
     createAllSidebarViews: "Create all sidebar views on open",
     createAllSidebarViewsDesc: "When a new popout opens, add every Activity Bar view as a tab in its sidebar instead of creating each one on first click",
+    popoutWebViewerStartUrl: "Popout Web Viewer start page",
+    popoutWebViewerStartUrlDesc: "Page that Web Viewer tabs open in a new popout's sidebar. Leave empty to use the home page of the site the main window's Web Viewer is on",
     policyFull: "Full (Sidebars & Status Bar)",
     policyStatusBarOnly: "Status bar only",
     policyDisabled: "Disabled",

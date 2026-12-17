@@ -129,6 +129,17 @@ describe("createAllSidebarViews", () => {
     env.teardown();
   });
 
+  test("the start-page setting overrides the main window's site", async () => {
+    const env = buildEnv(["file-explorer"], ["file-explorer", "webviewer"]);
+    (env.manager as any).settings.popoutWebViewerStartUrl = "https://example.com/app/?fresh=1#/";
+    await env.manager.createAllSidebarViews(window, "left");
+    const webviewer = env.tabs.children.find((leaf) => leaf.type === "webviewer")!;
+    expect(webviewer.setViewState).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "webviewer", state: { url: "https://example.com/app/?fresh=1#/" } })
+    );
+    env.teardown();
+  });
+
   test("freshSidebarViewState ignores non-web URLs and other views", () => {
     expect(freshSidebarViewState("webviewer", { url: "file:///etc/hosts" })).toBeNull();
     expect(freshSidebarViewState("webviewer", { url: "not a url" })).toBeNull();

@@ -171,6 +171,8 @@ export interface TranslationStrings {
     urlPopoutPolicyDesc: string;
     createAllSidebarViews: string;
     createAllSidebarViewsDesc: string;
+    popoutWebViewerStartUrl: string;
+    popoutWebViewerStartUrlDesc: string;
     policyFull: string;
     policyStatusBarOnly: string;
     policyDisabled: string;
