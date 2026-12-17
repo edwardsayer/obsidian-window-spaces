@@ -2243,7 +2243,9 @@ body.is-popout-window.is-popout-window.window-spaces-native-ribbon-chrome .windo
 /* macOS: like the main window's ribbon, this one covers part of Obsidian's traffic-light inset, so the first
    sidebar tab header only needs the remainder (the same padding the main window's left sidebar gets). */
 body.mod-macos.is-hidden-frameless:not(.is-fullscreen).is-popout-window.window-spaces-native-ribbon-chrome
-  .workspace-tabs.mod-top-left-space .workspace-tab-header-container {
+  .workspace-tabs.mod-top-left-space .workspace-tab-header-container,
+body.mod-macos.is-hidden-frameless:not(.is-fullscreen).is-popout-window.window-spaces-native-ribbon-chrome
+  .workspace-tabs .workspace-tab-header-container.window-spaces-toggle-header-left {
   padding-left: calc(var(--size-4-2, 8px) + var(--frame-left-space, 80px) - var(--window-spaces-activity-bar-width, 44px));
 }
 

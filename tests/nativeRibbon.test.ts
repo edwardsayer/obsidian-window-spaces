@@ -67,11 +67,13 @@ describe("native ribbon", () => {
     ribbon.updateToggles(window);
     expect(leftHeader.firstElementChild?.getAttribute("aria-label")).toBe("Toggle left sidebar");
     expect(rightHeader.lastElementChild?.getAttribute("aria-label")).toBe("Toggle right sidebar");
+    expect(leftHeader.classList.contains("window-spaces-toggle-header-left")).toBe(true);
     expect(document.body.querySelector(".window-spaces-native-ribbon .window-spaces-native-ribbon-toggle")).toBeNull();
     (rightHeader.lastElementChild as HTMLElement).click();
     expect(h.toggleSide).toHaveBeenCalledWith(window, "right");
     ribbon.destroy();
     expect(document.body.querySelectorAll(".window-spaces-native-ribbon-toggle")).toHaveLength(0);
+    expect(leftHeader.classList.contains("window-spaces-toggle-header-left")).toBe(false);
     root.remove();
   });
 

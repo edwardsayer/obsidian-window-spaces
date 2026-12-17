@@ -103,6 +103,13 @@ export class PopoutNativeRibbon {
       btn.classList.toggle("is-active", this.host.isSideOpen(win, side));
       const container = findCornerTabHeader(win, side);
       if (!container) return;
+      // Mark the header that holds the toggle; CSS keeps it clear of the macOS traffic lights whichever tab group
+      // is in the corner (Obsidian's mod-top-left-space can stay on a hidden sidebar column).
+      const cornerClass = `window-spaces-toggle-header-${side}`;
+      win.document.querySelectorAll(`.${cornerClass}`).forEach((el) => {
+        if (el !== container) el.classList.remove(cornerClass);
+      });
+      container.classList.add(cornerClass);
       if (side === "left" && container.firstElementChild !== btn) container.prepend(btn);
       if (side === "right" && container.lastElementChild !== btn) container.append(btn);
     });
@@ -122,6 +129,9 @@ export class PopoutNativeRibbon {
   }
 
   private removeToggles(win: Window): void {
+    win.document
+      ?.querySelectorAll(".window-spaces-toggle-header-left, .window-spaces-toggle-header-right")
+      .forEach((el) => el.classList.remove("window-spaces-toggle-header-left", "window-spaces-toggle-header-right"));
     const toggles = this.toggles.get(win);
     toggles?.left?.remove();
     toggles?.right?.remove();
