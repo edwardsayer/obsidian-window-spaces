@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { initI18n } from "../src/i18n";
-import { PopoutActivityBarManager } from "../src/popout/activityBar";
+import { PopoutActivityBarManager, freshSidebarViewState } from "../src/popout/activityBar";
 
 initI18n("en");
 
@@ -107,15 +107,18 @@ describe("createAllSidebarViews", () => {
     env.teardown();
   });
 
-  test("seeds views with the state of the main window's sidebar copy", async () => {
+  test("starts a Web Viewer on the home page of the main window's site, not its page", async () => {
     const env = buildEnv(["file-explorer"], ["file-explorer", "webviewer"]);
     const leftSplit = {};
-    const mainLeaf = {
-      getRoot: () => leftSplit,
-      getViewState: () => ({ type: "webviewer", state: { url: "https://example.com/", mode: "webview" } }),
-    };
+    const mainLeaves = [
+      {
+        getRoot: () => leftSplit,
+        getViewState: () => ({ type: "webviewer", state: { url: "https://example.com/app/#/session-42", title: "Chat", mode: "webview" } }),
+      },
+      { getRoot: () => leftSplit, getViewState: () => ({ type: "file-explorer", state: { sort: "alphabetical" } }) },
+    ];
     (env.workspace as any).leftSplit = leftSplit;
-    (env.workspace as any).iterateAllLeaves = (cb: (leaf: unknown) => void) => cb(mainLeaf);
+    (env.workspace as any).iterateAllLeaves = (cb: (leaf: unknown) => void) => mainLeaves.forEach(cb);
     await env.manager.createAllSidebarViews(window, "left");
     const webviewer = env.tabs.children.find((leaf) => leaf.type === "webviewer")!;
     expect(webviewer.setViewState).toHaveBeenLastCalledWith(
@@ -124,6 +127,13 @@ describe("createAllSidebarViews", () => {
     const explorer = env.tabs.children.find((leaf) => leaf.type === "file-explorer")!;
     expect(explorer.setViewState).not.toHaveBeenCalled();
     env.teardown();
+  });
+
+  test("freshSidebarViewState ignores non-web URLs and other views", () => {
+    expect(freshSidebarViewState("webviewer", { url: "file:///etc/hosts" })).toBeNull();
+    expect(freshSidebarViewState("webviewer", { url: "not a url" })).toBeNull();
+    expect(freshSidebarViewState("backlink", { file: "a.md" })).toBeNull();
+    expect(freshSidebarViewState("webviewer", { url: "http://localhost:9119/x?y=1" })).toEqual({ url: "http://localhost:9119/" });
   });
 
   test("does nothing when the side has no existing view to anchor on", async () => {

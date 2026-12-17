@@ -83,6 +83,25 @@ function isDetachableLeafPrototype(value: unknown): value is DetachableLeafProto
  * 欄位隱藏由 `PopoutLayoutEngine` 的 CSS display 機制處理。
  * 另外在左上角注入可拖曳移動視窗的 drag handle。
  */
+/**
+ * Starting state for a new popout sidebar view, derived from the main window's view of the same type, or null to
+ * leave the view as created. Web Viewer: the site's home page (origin + "/"), in the same mode.
+ */
+export function freshSidebarViewState(viewType: string, state: unknown): Record<string, unknown> | null {
+  if (viewType !== "webviewer" || !state || typeof state !== "object") return null;
+  const { url, mode } = state as { url?: unknown; mode?: unknown };
+  if (typeof url !== "string") return null;
+  let home: string;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    home = `${parsed.origin}/`;
+  } catch {
+    return null;
+  }
+  return typeof mode === "string" ? { url: home, mode } : { url: home };
+}
+
 export class PopoutActivityBarManager {
   private app: App;
   private plugin: { app: App; settings: WindowSettings; saveSettings?: () => Promise<void> };
@@ -282,9 +301,10 @@ export class PopoutActivityBarManager {
   }
 
   /**
-   * Give each of the column's views the state of the same view type in the main window's sidebars, so a new
-   * popout's sidebar starts where the main window's does (a Web Viewer opens the main window's page rather
-   * than a blank one). Views with no main-window counterpart, or whose counterpart has no state, are left alone.
+   * Give each of the column's views a starting state taken from the same view type in the main window's
+   * sidebars, so a new popout's sidebar isn't blank. A popout is a separate work context, so this is a fresh
+   * start rather than a copy: a Web Viewer opens the home page of the site the main window's one is on, not
+   * the page (or app session) it is showing. Views with no main-window counterpart are left alone.
    */
   private async seedSidebarViewsFromMainWindow(win: Window, columnEl: HTMLElement, items: ActivityBarItem[]): Promise<void> {
     // INTERNAL API: Workspace.leftSplit / rightSplit hold the main window's sidebars.
@@ -294,8 +314,8 @@ export class PopoutActivityBarManager {
       const root = (leaf as unknown as { getRoot?: () => unknown }).getRoot?.();
       if (!root || (root !== workspace.leftSplit && root !== workspace.rightSplit)) return;
       const viewState = leaf.getViewState();
-      const state = viewState?.state;
-      if (viewState?.type && state && Object.keys(state).length > 0 && !mainStates.has(viewState.type)) {
+      const state = viewState?.type ? freshSidebarViewState(viewState.type, viewState.state) : null;
+      if (viewState?.type && state && !mainStates.has(viewState.type)) {
         mainStates.set(viewState.type, state);
       }
     });
