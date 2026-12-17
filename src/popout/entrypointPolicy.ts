@@ -107,24 +107,13 @@ export function isUrlPopoutWindow(win: Window, app?: App): boolean {
     return true;
   }
 
-  // 2. 檢查視窗 DOM 是否包含 Electron <webview>
-  try {
-    const doc = win.document;
-    if (doc) {
-      const webview = doc.querySelector("webview");
-      if (webview) {
-        return true;
-      }
-    }
-  } catch {
-    // DOM 存取防禦
-  }
-
-  // 3. 檢查視窗內的 Leaves 與 Views
+  // 2. 檢查視窗內的 Leaves 與 Views。
+  // A native document leaf (file explorer, markdown, outline, ...) makes this a normal note window even when a
+  // Web Viewer is also open in it (e.g. docked in a sidebar), so the leaf scan runs before the bare DOM check.
+  let foundNormalDoc = false;
   if (app?.workspace && typeof app.workspace.iterateAllLeaves === "function") {
     try {
       let foundUrlView = false;
-      let foundNormalDoc = false;
 
       app.workspace.iterateAllLeaves((leaf: WorkspaceLeaf) => {
         const extLeaf = leaf as unknown as ExtendedWorkspaceLeaf;
@@ -152,6 +141,23 @@ export function isUrlPopoutWindow(win: Window, app?: App): boolean {
     } catch {
       // workspace iteration 防禦
     }
+  }
+
+  if (foundNormalDoc) {
+    return false;
+  }
+
+  // 3. 檢查視窗 DOM 是否包含 Electron <webview>（沒有可辨識的 leaf 時的後備判斷）
+  try {
+    const doc = win.document;
+    if (doc) {
+      const webview = doc.querySelector("webview");
+      if (webview) {
+        return true;
+      }
+    }
+  } catch {
+    // DOM 存取防禦
   }
 
   return false;
