@@ -4,9 +4,9 @@ import { PopoutSide } from "../shared/popoutLayout";
 
 /**
  * "Native ribbon" popout chrome: instead of the two Activity Bars, a popout gets a left ribbon like the main
- * window's. It holds left/right sidebar toggles followed by a mirror of the main window's ribbon actions
- * (core and plugin actions, in the user's order, hidden ones left out). Sidebar views are switched with the
- * sidebars' own tab headers, as in the main window.
+ * window's: a mirror of the main window's ribbon actions (core and plugin actions, in the user's order, hidden
+ * ones left out). The left/right sidebar toggles sit where the main window has them: at the start of the top-left
+ * tab header and the end of the top-right one. Sidebar views are switched with the sidebars' own tab headers.
  *
  * The mirror follows the main ribbon live: a MutationObserver on the main ribbon's item container re-renders
  * every popout ribbon when actions are added, removed, reordered or hidden.
@@ -52,8 +52,30 @@ export function getMainRibbonActions(app: App): RibbonItem[] {
     .map(({ item }) => item);
 }
 
+/**
+ * The tab header in the window's top-left (or top-right) corner, where the main window puts its sidebar toggles.
+ * Uses on-screen position when laid out (hidden sidebar columns have no width), else Obsidian's corner classes.
+ */
+export function findCornerTabHeader(win: Window, side: PopoutSide): HTMLElement | null {
+  const groups = Array.from(
+    win.document.querySelectorAll<HTMLElement>(".workspace-split.mod-root .workspace-tabs.mod-top"),
+  );
+  const shown = groups
+    .map((el) => ({ el, rect: el.getBoundingClientRect() }))
+    .filter(({ rect }) => rect.width > 0 && rect.height > 0);
+  let group: HTMLElement | null = null;
+  if (shown.length > 0) {
+    shown.sort((a, b) => (side === "left" ? a.rect.left - b.rect.left : b.rect.right - a.rect.right));
+    group = shown[0].el;
+  } else {
+    group = groups.find((el) => el.classList.contains(side === "left" ? "mod-top-left-space" : "mod-top-right-space")) ?? null;
+  }
+  return group?.querySelector<HTMLElement>(":scope > .workspace-tab-header-container") ?? null;
+}
+
 export class PopoutNativeRibbon {
   private ribbons = new Map<Window, HTMLElement>();
+  private toggles = new Map<Window, Partial<Record<PopoutSide, HTMLElement>>>();
   private observer: MutationObserver | null = null;
 
   constructor(private app: App, private host: NativeRibbonHost) {}
@@ -71,17 +93,23 @@ export class PopoutNativeRibbon {
     this.observeMainRibbon();
   }
 
-  /** Refresh only the sidebar toggles' open/closed state. */
+  /** Refresh the sidebar toggles: their open/closed state and their place in the tab headers. */
   updateToggles(win: Window): void {
-    const ribbon = this.ribbons.get(win);
-    if (!ribbon) return;
-    ribbon.querySelectorAll<HTMLElement>("[data-window-spaces-side]").forEach((btn) => {
-      const side = btn.dataset.windowSpacesSide as PopoutSide;
+    const toggles = this.toggles.get(win);
+    if (!toggles) return;
+    (["left", "right"] as PopoutSide[]).forEach((side) => {
+      const btn = toggles[side];
+      if (!btn) return;
       btn.classList.toggle("is-active", this.host.isSideOpen(win, side));
+      const container = findCornerTabHeader(win, side);
+      if (!container) return;
+      if (side === "left" && container.firstElementChild !== btn) container.prepend(btn);
+      if (side === "right" && container.lastElementChild !== btn) container.append(btn);
     });
   }
 
   remove(win: Window): void {
+    this.removeToggles(win);
     this.ribbons.get(win)?.remove();
     this.ribbons.delete(win);
     win.document?.body?.classList.remove("window-spaces-native-ribbon-chrome");
@@ -93,27 +121,36 @@ export class PopoutNativeRibbon {
     this.disconnect();
   }
 
+  private removeToggles(win: Window): void {
+    const toggles = this.toggles.get(win);
+    toggles?.left?.remove();
+    toggles?.right?.remove();
+    this.toggles.delete(win);
+  }
+
   private fill(win: Window, ribbon: HTMLElement): void {
     ribbon.empty();
-    const toggles = ribbon.createDiv({ cls: "side-dock-actions window-spaces-native-ribbon-toggles" });
+    this.removeToggles(win);
+    const toggles: Partial<Record<PopoutSide, HTMLElement>> = {};
     (["left", "right"] as PopoutSide[]).forEach((side) => {
       if (!this.host.isSideAvailable(win, side)) return;
-      const btn = toggles.createDiv({
-        cls: "clickable-icon side-dock-ribbon-action window-spaces-native-ribbon-toggle",
-        attr: {
-          "aria-label": side === "left" ? t("activityBar.toggleLeftSidebar") : t("activityBar.toggleRightSidebar"),
-          "data-tooltip-position": "right",
-          "data-window-spaces-side": side,
-        },
-      });
-      setIcon(btn, SIDE_ICONS[side]);
+      // Obsidian's own sidebar-toggle-button classes give the toggles the main window's look and no-drag region.
+      const btn = win.document.createElement("div");
+      btn.className = `sidebar-toggle-button mod-${side} window-spaces-native-ribbon-toggle`;
+      btn.setAttribute("aria-label", side === "left" ? t("activityBar.toggleLeftSidebar") : t("activityBar.toggleRightSidebar"));
+      btn.setAttribute("data-tooltip-position", "bottom");
+      btn.setAttribute("data-window-spaces-side", side);
+      const icon = btn.createDiv({ cls: "clickable-icon" });
+      setIcon(icon, SIDE_ICONS[side]);
       btn.addEventListener("click", () => this.host.toggleSide(win, side));
       btn.addEventListener("contextmenu", (evt) => {
         evt.preventDefault();
         evt.stopPropagation();
         this.host.showSideMenu(win, evt, side);
       });
+      toggles[side] = btn;
     });
+    this.toggles.set(win, toggles);
 
     const actions = ribbon.createDiv({ cls: "side-dock-actions window-spaces-native-ribbon-actions" });
     getMainRibbonActions(this.app).forEach((item) => {
@@ -142,6 +179,7 @@ export class PopoutNativeRibbon {
       this.ribbons.forEach((el, win) => {
         if (win.closed || !el.isConnected) {
           this.ribbons.delete(win);
+          this.toggles.delete(win);
           return;
         }
         this.fill(win, el);

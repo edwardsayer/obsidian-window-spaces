@@ -34,7 +34,7 @@ describe("native ribbon", () => {
     expect(getMainRibbonActions(app).map((item) => item.id)).toEqual(["graph", "palette"]);
   });
 
-  test("renders sidebar toggles then actions, and buttons call through", () => {
+  test("renders the main ribbon actions, and buttons call through", () => {
     const { app, graph } = mainRibbon();
     const h = host({ left: true, right: true });
     const ribbon = new PopoutNativeRibbon(app, h);
@@ -42,27 +42,50 @@ describe("native ribbon", () => {
     const el = document.body.querySelector(".window-spaces-native-ribbon")!;
     expect(document.body.classList.contains("window-spaces-native-ribbon-chrome")).toBe(true);
     const buttons = Array.from(el.querySelectorAll<HTMLElement>(".side-dock-ribbon-action"));
-    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Toggle left sidebar",
-      "Toggle right sidebar",
-      "graph",
-      "palette",
-    ]);
-    buttons[1].click();
-    expect(h.toggleSide).toHaveBeenCalledWith(window, "right");
-    buttons[2].click();
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["graph", "palette"]);
+    buttons[0].click();
     expect(graph.callback).toHaveBeenCalled();
     ribbon.destroy();
     expect(document.body.querySelector(".window-spaces-native-ribbon")).toBeNull();
     expect(document.body.classList.contains("window-spaces-native-ribbon-chrome")).toBe(false);
   });
 
-  test("only shows toggles for sides that have a sidebar", () => {
+  test("puts the sidebar toggles at the ends of the corner tab headers, like the main window", () => {
     const { app } = mainRibbon();
+    const root = document.body.createDiv({ cls: "workspace-split mod-root" });
+    const group = (corner: string) => {
+      const tabs = root.createDiv({ cls: `workspace-tabs mod-top ${corner}` });
+      const header = tabs.createDiv({ cls: "workspace-tab-header-container" });
+      header.createDiv({ cls: "workspace-tab-header-container-inner" });
+      return header;
+    };
+    const leftHeader = group("mod-top-left-space");
+    const rightHeader = group("mod-top-right-space");
+    const h = host({ left: true, right: true });
+    const ribbon = new PopoutNativeRibbon(app, h);
+    ribbon.render(window);
+    ribbon.updateToggles(window);
+    expect(leftHeader.firstElementChild?.getAttribute("aria-label")).toBe("Toggle left sidebar");
+    expect(rightHeader.lastElementChild?.getAttribute("aria-label")).toBe("Toggle right sidebar");
+    expect(document.body.querySelector(".window-spaces-native-ribbon .window-spaces-native-ribbon-toggle")).toBeNull();
+    (rightHeader.lastElementChild as HTMLElement).click();
+    expect(h.toggleSide).toHaveBeenCalledWith(window, "right");
+    ribbon.destroy();
+    expect(document.body.querySelectorAll(".window-spaces-native-ribbon-toggle")).toHaveLength(0);
+    root.remove();
+  });
+
+  test("only creates toggles for sides that have a sidebar", () => {
+    const { app } = mainRibbon();
+    const root = document.body.createDiv({ cls: "workspace-split mod-root" });
+    const tabs = root.createDiv({ cls: "workspace-tabs mod-top mod-top-left-space mod-top-right-space" });
+    tabs.createDiv({ cls: "workspace-tab-header-container" });
     const ribbon = new PopoutNativeRibbon(app, host({ left: true, right: false }));
     ribbon.render(window);
+    ribbon.updateToggles(window);
     expect(document.body.querySelectorAll(".window-spaces-native-ribbon-toggle")).toHaveLength(1);
     ribbon.destroy();
+    root.remove();
   });
 
   test("re-renders when the main ribbon changes", async () => {

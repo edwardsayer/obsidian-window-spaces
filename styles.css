@@ -2230,28 +2230,14 @@ body.is-popout-window .window-spaces-native-ribbon.workspace-ribbon::before {
   gap: var(--size-2-3, 6px);
 }
 
-.window-spaces-native-ribbon .window-spaces-native-ribbon-toggles {
-  padding-bottom: var(--size-2-3, 6px);
-  border-bottom: var(--divider-width, 1px) solid var(--divider-color, var(--background-modifier-border));
+/* The sidebar toggles live in the tab headers (as in the main window), so they keep a fixed width there. */
+body.is-popout-window .workspace-tab-header-container > .sidebar-toggle-button.window-spaces-native-ribbon-toggle {
+  flex: 0 0 auto;
 }
 
-.window-spaces-native-ribbon .window-spaces-native-ribbon-toggle.is-active {
-  color: var(--icon-color-active, var(--text-normal));
-}
-
-/* The ribbon fills the left strip, so the Space identity moves to the ribbon's foot (where the main window keeps
-   its vault controls), and the ribbon leaves room for it. */
-body.is-popout-window.is-popout-window.window-spaces-native-ribbon-chrome .window-spaces-native-ribbon.workspace-ribbon {
-  padding-bottom: calc(var(--header-height, 40px) + var(--size-4-1, 4px));
-}
-
-body.is-popout-window.is-popout-window.window-spaces-native-ribbon-chrome.window-spaces-has-left-activity .window-spaces-space-identity.window-spaces-space-identity {
-  top: auto;
-  bottom: 0;
-  left: 0;
-  width: var(--window-spaces-activity-bar-width, 44px);
-  height: var(--header-height, 40px);
-  -webkit-app-region: no-drag;
+/* The ribbon fills the left strip; the Space name is already in the status bar, so the identity icon is hidden. */
+body.is-popout-window.is-popout-window.window-spaces-native-ribbon-chrome .window-spaces-space-identity.window-spaces-space-identity {
+  display: none;
 }
 
 /* macOS: like the main window's ribbon, this one covers part of Obsidian's traffic-light inset, so the first
