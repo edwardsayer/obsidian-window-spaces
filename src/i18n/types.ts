@@ -169,6 +169,8 @@ export interface TranslationStrings {
     nativePopoutPolicyDesc: string;
     urlPopoutPolicy: string;
     urlPopoutPolicyDesc: string;
+    createAllSidebarViews: string;
+    createAllSidebarViewsDesc: string;
     policyFull: string;
     policyStatusBarOnly: string;
     policyDisabled: string;

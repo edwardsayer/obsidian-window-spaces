@@ -167,6 +167,8 @@ export const en: TranslationStrings = {
     nativePopoutPolicyDesc: "Behavior when opening a new window via native commands (Move to new window, context menu, tab tear-off)",
     urlPopoutPolicy: "URL & web popout behavior",
     urlPopoutPolicyDesc: "Behavior on popout windows displaying URLs, such as OpenID/OAuth logins or web viewers",
+    createAllSidebarViews: "Create all sidebar views on open",
+    createAllSidebarViewsDesc: "When a new popout opens, add every Activity Bar view as a tab in its sidebar instead of creating each one on first click",
     policyFull: "Full (Sidebars & Status Bar)",
     policyStatusBarOnly: "Status bar only",
     policyDisabled: "Disabled",

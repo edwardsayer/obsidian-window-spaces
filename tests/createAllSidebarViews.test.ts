@@ -1,0 +1,115 @@
+import { describe, expect, test, vi } from "vitest";
+import { initI18n } from "../src/i18n";
+import { PopoutActivityBarManager } from "../src/popout/activityBar";
+
+initI18n("en");
+
+/**
+ * createAllSidebarViews: a new popout's sidebar lists every Activity Bar view as a tab up front,
+ * instead of each view only being created on the first click of its button.
+ */
+
+interface MockLeaf {
+  type: string;
+  parent: MockTabs;
+  containerEl: HTMLElement;
+  getViewState: () => { type: string };
+  setViewState: (state: { type: string }) => Promise<void>;
+}
+
+interface MockTabs {
+  children: MockLeaf[];
+  currentTab: number;
+  selectTab: (leaf: MockLeaf) => void;
+}
+
+function buildEnv(existing: string[], items: string[], failing: string[] = []) {
+  const columnEl = document.createElement("div");
+  document.body.appendChild(columnEl);
+  const tabs: MockTabs = {
+    children: [],
+    currentTab: 0,
+    selectTab(leaf) {
+      this.currentTab = this.children.indexOf(leaf);
+    },
+  };
+  const makeLeaf = (type: string): MockLeaf => {
+    const containerEl = document.createElement("div");
+    columnEl.appendChild(containerEl);
+    const leaf: MockLeaf = {
+      type,
+      parent: tabs,
+      containerEl,
+      getViewState: () => ({ type: leaf.type }),
+      setViewState: vi.fn(async ({ type: next }: { type: string }) => {
+        if (failing.includes(next)) throw new Error("no such view");
+        leaf.type = next;
+      }),
+    };
+    return leaf;
+  };
+  existing.forEach((type) => tabs.children.push(makeLeaf(type)));
+
+  const workspace = {
+    // Like Obsidian, inserting a tab selects it.
+    createLeafInParent: vi.fn((parent: MockTabs, index: number) => {
+      const leaf = makeLeaf("empty");
+      parent.children.splice(index, 0, leaf);
+      parent.currentTab = index;
+      return leaf;
+    }),
+    setActiveLeaf: vi.fn(),
+  };
+  const engine = {
+    getColumnElement: () => columnEl,
+    findLeafOfTypeInColumn: (_win: Window, _col: HTMLElement, type: string) =>
+      tabs.children.find((leaf) => leaf.type === type) ?? null,
+  };
+  const manager = new PopoutActivityBarManager(
+    {
+      app: { workspace },
+      settings: {
+        activityBarDefaults: { left: true, right: true },
+        activityBars: { left: items.map((viewType) => ({ viewType, side: "left" })), right: [] },
+      },
+    } as any,
+    engine as any
+  );
+  vi.spyOn(manager as any, "updateActiveStates").mockImplementation(() => undefined);
+  return { manager, tabs, workspace, teardown: () => columnEl.remove() };
+}
+
+describe("createAllSidebarViews", () => {
+  test("adds the missing views in Activity Bar order and keeps the shown tab selected", async () => {
+    const env = buildEnv(["file-explorer"], ["file-explorer", "search", "bookmarks"]);
+    const created = await env.manager.createAllSidebarViews(window, "left");
+    expect(created).toBe(2);
+    expect(env.tabs.children.map((leaf) => leaf.type)).toEqual(["file-explorer", "search", "bookmarks"]);
+    expect(env.tabs.children[env.tabs.currentTab].type).toBe("file-explorer");
+    env.teardown();
+  });
+
+  test("slots views around ones that already exist and never duplicates them", async () => {
+    const env = buildEnv(["search"], ["file-explorer", "search", "bookmarks"]);
+    expect(await env.manager.createAllSidebarViews(window, "left")).toBe(2);
+    expect(env.tabs.children.map((leaf) => leaf.type)).toEqual(["file-explorer", "search", "bookmarks"]);
+    expect(env.tabs.children[env.tabs.currentTab].type).toBe("search");
+    expect(await env.manager.createAllSidebarViews(window, "left")).toBe(0);
+    expect(env.tabs.children).toHaveLength(3);
+    env.teardown();
+  });
+
+  test("skips a view that fails to open and carries on", async () => {
+    const env = buildEnv(["file-explorer"], ["file-explorer", "missing-plugin-view", "bookmarks"], ["missing-plugin-view"]);
+    expect(await env.manager.createAllSidebarViews(window, "left")).toBe(1);
+    expect(env.tabs.children.map((leaf) => leaf.type)).toContain("bookmarks");
+    env.teardown();
+  });
+
+  test("does nothing when the side has no existing view to anchor on", async () => {
+    const env = buildEnv([], ["file-explorer", "search"]);
+    expect(await env.manager.createAllSidebarViews(window, "left")).toBe(0);
+    expect(env.workspace.createLeafInParent).not.toHaveBeenCalled();
+    env.teardown();
+  });
+});

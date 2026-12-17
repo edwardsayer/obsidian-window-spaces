@@ -207,6 +207,10 @@ export class PopoutActivityBarManager {
     }
 
     await this.waitForLayoutFrame(win);
+    if (this.settings.createAllSidebarViews === true) {
+      if (leftVisible) await this.createAllSidebarViews(win, "left");
+      if (rightVisible) await this.createAllSidebarViews(win, "right");
+    }
     if (centerLeaf) {
       const centerContainer = (centerLeaf as unknown as ExtendedWorkspaceLeaf).containerEl;
       if (!centerContainer || (centerContainer.instanceOf(HTMLElement) && centerContainer.isConnected)) {
@@ -215,6 +219,63 @@ export class PopoutActivityBarManager {
     }
     this.applyDefaultColumnSizing(win, leftVisible, rightVisible);
     this.renderWindow(win);
+  }
+
+  /**
+   * Create every configured Activity Bar view of one side as a tab in that sidebar, so the sidebar's tab header
+   * row lists them all straight away (as in the main window) rather than only after each button's first click.
+   * Views are added to the tab group that holds the side's existing view, in Activity Bar order; the tab that
+   * was showing before stays selected. Views that already exist anywhere in the column are left alone.
+   */
+  async createAllSidebarViews(win: Window, side: PopoutSide): Promise<number> {
+    if (!win || win.closed) return 0;
+    const columnEl = this.engine.getColumnElement(win, side);
+    if (!columnEl) return 0;
+    const items = this.getItemsForWindowSide(win, side);
+    if (items.length < 2) return 0;
+
+    let anchor: ExtendedWorkspaceLeaf | null = null;
+    for (const item of items) {
+      const leaf = this.engine.findLeafOfTypeInColumn(win, columnEl, item.viewType);
+      if (leaf) {
+        anchor = leaf as unknown as ExtendedWorkspaceLeaf;
+        break;
+      }
+    }
+    const tabs = anchor?.parent as (ExtendedWorkspaceLeaf["parent"] & {
+      children?: unknown[];
+      currentTab?: number;
+      selectTab?: (leaf: unknown) => void;
+    }) | undefined;
+    if (!tabs || !Array.isArray(tabs.children)) return 0;
+
+    const shown = typeof tabs.currentTab === "number" ? tabs.children[tabs.currentTab] : anchor;
+    let created = 0;
+    let insertAt = 0;
+    for (const item of items) {
+      const existing = this.engine.findLeafOfTypeInColumn(win, columnEl, item.viewType) as unknown as ExtendedWorkspaceLeaf | null;
+      if (existing) {
+        if (existing.parent === tabs) insertAt = tabs.children.indexOf(existing) + 1;
+        continue;
+      }
+      try {
+        // INTERNAL API: Workspace.createLeafInParent on a sidebar tab group (same use as PopoutLayoutEngine)
+        const parent = tabs as unknown as Parameters<App["workspace"]["createLeafInParent"]>[0];
+        const leaf = this.app.workspace.createLeafInParent(parent, Math.min(insertAt, tabs.children.length));
+        await leaf.setViewState({ type: item.viewType, active: false, state: {} });
+        insertAt = tabs.children.indexOf(leaf) + 1;
+        created++;
+      } catch {
+        // A view whose plugin is not loaded (or fails to open) is skipped; its button still works on click.
+      }
+    }
+
+    // Inserting a tab selects it (and focuses it); restore what was showing. Callers hand focus back.
+    if (created > 0) {
+      if (shown && typeof tabs.selectTab === "function") tabs.selectTab(shown);
+      this.updateActiveStates(win);
+    }
+    return created;
   }
 
   /**

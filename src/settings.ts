@@ -169,6 +169,11 @@ export class WindowSpacesSettingTab extends PluginSettingTab {
             },
           },
           {
+            name: t("settings.createAllSidebarViews"),
+            desc: t("settings.createAllSidebarViewsDesc"),
+            control: { type: "toggle", key: "createAllSidebarViews" }
+          },
+          {
             name: t("settings.autoSaveEnabled"),
             desc: t("settings.autoSaveDescription"),
             control: { type: "toggle", key: "autoSave" }

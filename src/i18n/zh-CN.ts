@@ -165,6 +165,8 @@ export const zhCN: TranslationStrings = {
     nativePopoutPolicyDesc: "通过原生命令（Move to new window、右键开窗、拖拽拆窗）打开新窗口时的 Window Space 行为",
     urlPopoutPolicy: "URL 与网页弹窗行为",
     urlPopoutPolicyDesc: "当弹出的窗口为网址（如 OpenID/OAuth 登录或网页浏览）时的 Window Space 行为",
+    createAllSidebarViews: "开窗时建立所有侧栏视图",
+    createAllSidebarViewsDesc: "新弹出窗口打开时，将 Activity Bar 的所有视图建立为侧栏标签页，而非首次点击时才建立",
     policyFull: "完整开启（侧边栏与状态栏）",
     policyStatusBarOnly: "仅启用状态栏",
     policyDisabled: "完全禁用",

@@ -79,6 +79,7 @@ function createDefaultSettings(): WindowSettings {
     disableOnUrlPopouts: true,
     nativePopoutPolicy: "status-bar-only",
     urlPopoutPolicy: "disabled",
+    createAllSidebarViews: false,
   };
 }
 
