@@ -59,6 +59,7 @@ function buildEnv(existing: string[], items: string[], failing: string[] = []) {
       return leaf;
     }),
     setActiveLeaf: vi.fn(),
+    iterateAllLeaves: (_cb: (leaf: unknown) => void) => undefined,
   };
   const engine = {
     getColumnElement: () => columnEl,
@@ -103,6 +104,25 @@ describe("createAllSidebarViews", () => {
     const env = buildEnv(["file-explorer"], ["file-explorer", "missing-plugin-view", "bookmarks"], ["missing-plugin-view"]);
     expect(await env.manager.createAllSidebarViews(window, "left")).toBe(1);
     expect(env.tabs.children.map((leaf) => leaf.type)).toContain("bookmarks");
+    env.teardown();
+  });
+
+  test("seeds views with the state of the main window's sidebar copy", async () => {
+    const env = buildEnv(["file-explorer"], ["file-explorer", "webviewer"]);
+    const leftSplit = {};
+    const mainLeaf = {
+      getRoot: () => leftSplit,
+      getViewState: () => ({ type: "webviewer", state: { url: "https://example.com/", mode: "webview" } }),
+    };
+    (env.workspace as any).leftSplit = leftSplit;
+    (env.workspace as any).iterateAllLeaves = (cb: (leaf: unknown) => void) => cb(mainLeaf);
+    await env.manager.createAllSidebarViews(window, "left");
+    const webviewer = env.tabs.children.find((leaf) => leaf.type === "webviewer")!;
+    expect(webviewer.setViewState).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "webviewer", state: { url: "https://example.com/", mode: "webview" } })
+    );
+    const explorer = env.tabs.children.find((leaf) => leaf.type === "file-explorer")!;
+    expect(explorer.setViewState).not.toHaveBeenCalled();
     env.teardown();
   });
 

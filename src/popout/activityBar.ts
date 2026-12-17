@@ -287,12 +287,48 @@ export class PopoutActivityBarManager {
       }
     }
 
+    // Start each view where the main window's copy of it is (e.g. a Web Viewer's page) instead of blank.
+    await this.seedSidebarViewsFromMainWindow(win, columnEl, items);
+
     // Inserting a tab selects it (and focuses it); restore what was showing. Callers hand focus back.
     if (created > 0) {
       if (shown && typeof tabs.selectTab === "function") tabs.selectTab(shown);
       this.updateActiveStates(win);
     }
     return created;
+  }
+
+  /**
+   * Give each of the column's views the state of the same view type in the main window's sidebars, so a new
+   * popout's sidebar starts where the main window's does (a Web Viewer opens the main window's page rather
+   * than a blank one). Views with no main-window counterpart, or whose counterpart has no state, are left alone.
+   */
+  private async seedSidebarViewsFromMainWindow(win: Window, columnEl: HTMLElement, items: ActivityBarItem[]): Promise<void> {
+    // INTERNAL API: Workspace.leftSplit / rightSplit hold the main window's sidebars.
+    const workspace = this.app.workspace as unknown as { leftSplit?: unknown; rightSplit?: unknown };
+    const mainStates = new Map<string, Record<string, unknown>>();
+    this.app.workspace.iterateAllLeaves((leaf: WorkspaceLeaf) => {
+      const root = (leaf as unknown as { getRoot?: () => unknown }).getRoot?.();
+      if (!root || (root !== workspace.leftSplit && root !== workspace.rightSplit)) return;
+      const viewState = leaf.getViewState();
+      const state = viewState?.state;
+      if (viewState?.type && state && Object.keys(state).length > 0 && !mainStates.has(viewState.type)) {
+        mainStates.set(viewState.type, state);
+      }
+    });
+    if (mainStates.size === 0) return;
+
+    for (const item of items) {
+      const state = mainStates.get(item.viewType);
+      if (!state) continue;
+      const leaf = this.engine.findLeafOfTypeInColumn(win, columnEl, item.viewType);
+      if (!leaf) continue;
+      try {
+        await leaf.setViewState({ type: item.viewType, active: false, state: { ...state } });
+      } catch {
+        // Keep the view as created if its state cannot be applied.
+      }
+    }
   }
 
   /**
