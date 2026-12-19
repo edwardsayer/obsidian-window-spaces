@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { App } from "obsidian";
-import { canInjectSidebars, canInjectStatusBar, getWindowPopoutPolicy } from "../src/popout/entrypointPolicy";
+import { canInjectSidebars, canInjectStatusBar, getWindowPopoutPolicy, isUrlPopoutWindow } from "../src/popout/entrypointPolicy";
 import { WindowSettings } from "../src/types";
 import WindowSpacesPlugin from "../src/main";
 import { PopoutActivityBarManager } from "../src/popout/activityBar";
@@ -102,6 +102,40 @@ describe("popout entrypoint policies", () => {
   test("URL mode resolves independently from native mode", () => {
     const win = createWindow("https:");
     expect(getWindowPopoutPolicy(win, createSettings({ nativePopoutPolicy: "full", urlPopoutPolicy: "disabled" }))).toBe("disabled");
+  });
+
+  describe("native popout with a Web Viewer docked in it", () => {
+    function leafIn(win: Window, type: string, withWebview = false) {
+      const containerEl = win.document.createElement("div");
+      if (withWebview) containerEl.appendChild(win.document.createElement("webview"));
+      win.document.body.appendChild(containerEl);
+      return { containerEl, getViewState: () => ({ type, state: {} }), view: { getViewType: () => type, containerEl } };
+    }
+    function appWithLeaves(leaves: unknown[]): App {
+      return { workspace: { iterateAllLeaves: (cb: (leaf: unknown) => void) => leaves.forEach(cb) } } as unknown as App;
+    }
+    const settings = createSettings({ nativePopoutPolicy: "full", urlPopoutPolicy: "disabled" });
+
+    test("stays native when the window also has document leaves", () => {
+      const win = createWindow();
+      const app = appWithLeaves([leafIn(win, "file-explorer"), leafIn(win, "empty"), leafIn(win, "webviewer", true)]);
+      expect(isUrlPopoutWindow(win, app)).toBe(false);
+      expect(getWindowPopoutPolicy(win, settings, app)).toBe("full");
+    });
+
+    test("is still a URL popout when the Web Viewer is the only leaf", () => {
+      const win = createWindow();
+      const app = appWithLeaves([leafIn(win, "webviewer", true)]);
+      expect(isUrlPopoutWindow(win, app)).toBe(true);
+      expect(getWindowPopoutPolicy(win, settings, app)).toBe("disabled");
+    });
+
+    test("a bare <webview> with no identifiable leaves still counts as a URL popout", () => {
+      const win = createWindow();
+      win.document.body.appendChild(win.document.createElement("webview"));
+      expect(isUrlPopoutWindow(win, appWithLeaves([]))).toBe(true);
+      expect(isUrlPopoutWindow(win)).toBe(true);
+    });
   });
 
   test("delegated popout initialization follows nativePopoutPolicy", async () => {
