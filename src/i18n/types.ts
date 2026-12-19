@@ -169,6 +169,14 @@ export interface TranslationStrings {
     nativePopoutPolicyDesc: string;
     urlPopoutPolicy: string;
     urlPopoutPolicyDesc: string;
+    createAllSidebarViews: string;
+    createAllSidebarViewsDesc: string;
+    popoutChrome: string;
+    popoutChromeDesc: string;
+    popoutChromeActivityBars: string;
+    popoutChromeRibbon: string;
+    popoutWebViewerStartUrl: string;
+    popoutWebViewerStartUrlDesc: string;
     policyFull: string;
     policyStatusBarOnly: string;
     policyDisabled: string;
@@ -265,6 +273,8 @@ export interface TranslationStrings {
     removeView: string;
     tryViewFailed: string;
     toggleColumn: string;
+    toggleLeftSidebar: string;
+    toggleRightSidebar: string;
     toggleGroup: string;
     cannotHideLastPane: string;
     onlyInPopout: string;

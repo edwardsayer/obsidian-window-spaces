@@ -169,6 +169,28 @@ export class WindowSpacesSettingTab extends PluginSettingTab {
             },
           },
           {
+            name: t("settings.popoutChrome"),
+            desc: t("settings.popoutChromeDesc"),
+            control: {
+              type: "dropdown",
+              key: "popoutChrome",
+              options: {
+                "activity-bars": t("settings.popoutChromeActivityBars"),
+                ribbon: t("settings.popoutChromeRibbon"),
+              },
+            },
+          },
+          {
+            name: t("settings.createAllSidebarViews"),
+            desc: t("settings.createAllSidebarViewsDesc"),
+            control: { type: "toggle", key: "createAllSidebarViews" }
+          },
+          {
+            name: t("settings.popoutWebViewerStartUrl"),
+            desc: t("settings.popoutWebViewerStartUrlDesc"),
+            render: (setting) => this.renderPopoutWebViewerStartUrlSetting(setting)
+          },
+          {
             name: t("settings.autoSaveEnabled"),
             desc: t("settings.autoSaveDescription"),
             control: { type: "toggle", key: "autoSave" }
@@ -238,13 +260,25 @@ export class WindowSpacesSettingTab extends PluginSettingTab {
       key === "popoutAccents.splitter" ||
       key === "popoutAccents.activityBar" ||
       key === "defaultBorderInset" ||
-      key === "defaultShowFoldedCorner"
+      key === "defaultShowFoldedCorner" ||
+      key === "popoutChrome"
     ) {
       this.plugin.activityBars.refreshAll();
       if (key === "showLayoutStatusBar" || key.startsWith("popoutAccents.")) {
         this.plugin.manager.refreshLayoutLabels();
       }
     }
+  }
+
+  private renderPopoutWebViewerStartUrlSetting(s: Setting): void {
+    s.addText((text) => {
+      text.setPlaceholder("https://example.com/");
+      text.setValue(this.plugin.settings.popoutWebViewerStartUrl ?? "");
+      text.onChange(async (val) => {
+        this.plugin.settings.popoutWebViewerStartUrl = val.trim();
+        await this.plugin.saveSettings();
+      });
+    });
   }
 
   private renderDefaultIconSetting(s: Setting): void {

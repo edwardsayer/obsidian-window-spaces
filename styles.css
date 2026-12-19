@@ -2174,6 +2174,81 @@ body.is-popout-window.is-popout-window .window-spaces-sidebar-column.window-spac
 }
 
 
+/* ===== Native ribbon popout chrome (settings.popoutChrome = "ribbon") =====
+   The Activity Bars are replaced by a left ribbon like the main window's: sidebar toggles followed by a mirror
+   of the main ribbon's actions. Sidebar views are switched with the sidebars' own tab headers. The left strip
+   keeps the Activity Bar's width (the body keeps window-spaces-has-left-activity for the root margin); the
+   right strip is released. */
+body.is-popout-window.window-spaces-native-ribbon-chrome .window-spaces-activity-bar.window-spaces-activity-bar {
+  display: none;
+}
+
+body.is-popout-window.window-spaces-native-ribbon-chrome .workspace-split.mod-root.mod-root {
+  margin-right: 0;
+}
+
+body.is-popout-window.window-spaces-native-ribbon-chrome.window-spaces-has-right-activity
+  .workspace-split.mod-root > :last-child .workspace-tab-header-container {
+  margin-right: 0;
+}
+
+body.is-popout-window .window-spaces-native-ribbon.workspace-ribbon {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--window-spaces-activity-bar-width, var(--ribbon-width, 44px));
+  z-index: var(--layer-side-dock, 10);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--size-2-3, 6px);
+  margin: 0;
+  padding: var(--header-height, 40px) var(--size-4-1, 4px) var(--size-4-3, 12px);
+  box-sizing: border-box;
+  background-color: var(--ribbon-background, var(--background-secondary));
+  border-right: var(--divider-width, 1px) solid var(--divider-color, var(--background-modifier-border));
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+
+/* The strip above the actions moves the window, like the main window's title bar area. */
+body.is-popout-window .window-spaces-native-ribbon.workspace-ribbon::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--header-height, 40px);
+  -webkit-app-region: drag;
+}
+
+.window-spaces-native-ribbon .side-dock-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--size-2-3, 6px);
+}
+
+/* The sidebar toggles live in the tab headers (as in the main window), so they keep a fixed width there. */
+body.is-popout-window .workspace-tab-header-container > .sidebar-toggle-button.window-spaces-native-ribbon-toggle {
+  flex: 0 0 auto;
+}
+
+/* The ribbon fills the left strip; the Space name is already in the status bar, so the identity icon is hidden. */
+body.is-popout-window.is-popout-window.window-spaces-native-ribbon-chrome .window-spaces-space-identity.window-spaces-space-identity {
+  display: none;
+}
+
+/* macOS: like the main window's ribbon, this one covers part of Obsidian's traffic-light inset, so the first
+   sidebar tab header only needs the remainder (the same padding the main window's left sidebar gets). */
+body.mod-macos.is-hidden-frameless:not(.is-fullscreen).is-popout-window.window-spaces-native-ribbon-chrome
+  .workspace-tabs.mod-top-left-space .workspace-tab-header-container,
+body.mod-macos.is-hidden-frameless:not(.is-fullscreen).is-popout-window.window-spaces-native-ribbon-chrome
+  .workspace-tabs .workspace-tab-header-container.window-spaces-toggle-header-left {
+  padding-left: calc(var(--size-4-2, 8px) + var(--frame-left-space, 80px) - var(--window-spaces-activity-bar-width, 44px));
+}
+
 /* ============================================================================
    Sticky Mode (Edge Rail, Collapsible Side Panel & Floating Notes)
    ============================================================================ */
@@ -2627,3 +2702,4 @@ body.is-popout-window.is-popout-window.window-spaces-sticky-icon .window-spaces-
 .window-spaces-sticky-icon-badge:hover {
   background: var(--background-modifier-hover);
 }
+
