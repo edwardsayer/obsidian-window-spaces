@@ -241,6 +241,10 @@ export interface WindowSettings {
   nativePopoutPolicy?: PopoutPolicyMode;
   /** URL 與網頁彈窗策略，預設 "disabled" */
   urlPopoutPolicy?: PopoutPolicyMode;
+  /** Create every Activity Bar view as a sidebar tab when a new popout opens. Default false. */
+  createAllSidebarViews?: boolean;
+  /** Start page for Web Viewer tabs created in a new popout's sidebar. Empty: the home page of the main window's site. */
+  popoutWebViewerStartUrl?: string;
 }
 
 export type PopoutPolicyMode = "full" | "status-bar-only" | "disabled";

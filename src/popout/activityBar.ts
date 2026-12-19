@@ -83,6 +83,36 @@ function isDetachableLeafPrototype(value: unknown): value is DetachableLeafProto
  * 欄位隱藏由 `PopoutLayoutEngine` 的 CSS display 機制處理。
  * 另外在左上角注入可拖曳移動視窗的 drag handle。
  */
+/** The URL if it is an http(s) address, else null. */
+function webPageUrl(value: unknown): string | null {
+  if (typeof value !== "string" || value.trim() === "") return null;
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Starting state for a new popout sidebar view, derived from the main window's view of the same type, or null to
+ * leave the view as created. Web Viewer: the site's home page (origin + "/"), in the same mode.
+ */
+export function freshSidebarViewState(viewType: string, state: unknown): Record<string, unknown> | null {
+  if (viewType !== "webviewer" || !state || typeof state !== "object") return null;
+  const { url, mode } = state as { url?: unknown; mode?: unknown };
+  if (typeof url !== "string") return null;
+  let home: string;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    home = `${parsed.origin}/`;
+  } catch {
+    return null;
+  }
+  return typeof mode === "string" ? { url: home, mode } : { url: home };
+}
+
 export class PopoutActivityBarManager {
   private app: App;
   private plugin: { app: App; settings: WindowSettings; saveSettings?: () => Promise<void> };
@@ -207,6 +237,10 @@ export class PopoutActivityBarManager {
     }
 
     await this.waitForLayoutFrame(win);
+    if (this.settings.createAllSidebarViews === true) {
+      if (leftVisible) await this.createAllSidebarViews(win, "left");
+      if (rightVisible) await this.createAllSidebarViews(win, "right");
+    }
     if (centerLeaf) {
       const centerContainer = (centerLeaf as unknown as ExtendedWorkspaceLeaf).containerEl;
       if (!centerContainer || (centerContainer.instanceOf(HTMLElement) && centerContainer.isConnected)) {
@@ -215,6 +249,105 @@ export class PopoutActivityBarManager {
     }
     this.applyDefaultColumnSizing(win, leftVisible, rightVisible);
     this.renderWindow(win);
+  }
+
+  /**
+   * Create every configured Activity Bar view of one side as a tab in that sidebar, so the sidebar's tab header
+   * row lists them all straight away (as in the main window) rather than only after each button's first click.
+   * Views are added to the tab group that holds the side's existing view, in Activity Bar order; the tab that
+   * was showing before stays selected. Views that already exist anywhere in the column are left alone.
+   */
+  async createAllSidebarViews(win: Window, side: PopoutSide): Promise<number> {
+    if (!win || win.closed) return 0;
+    const columnEl = this.engine.getColumnElement(win, side);
+    if (!columnEl) return 0;
+    const items = this.getItemsForWindowSide(win, side);
+    if (items.length < 2) return 0;
+
+    let anchor: ExtendedWorkspaceLeaf | null = null;
+    for (const item of items) {
+      const leaf = this.engine.findLeafOfTypeInColumn(win, columnEl, item.viewType);
+      if (leaf) {
+        anchor = leaf as unknown as ExtendedWorkspaceLeaf;
+        break;
+      }
+    }
+    const tabs = anchor?.parent as (ExtendedWorkspaceLeaf["parent"] & {
+      children?: unknown[];
+      currentTab?: number;
+      selectTab?: (leaf: unknown) => void;
+    }) | undefined;
+    if (!tabs || !Array.isArray(tabs.children)) return 0;
+
+    const shown = typeof tabs.currentTab === "number" ? tabs.children[tabs.currentTab] : anchor;
+    let created = 0;
+    let insertAt = 0;
+    for (const item of items) {
+      const existing = this.engine.findLeafOfTypeInColumn(win, columnEl, item.viewType) as unknown as ExtendedWorkspaceLeaf | null;
+      if (existing) {
+        if (existing.parent === tabs) insertAt = tabs.children.indexOf(existing) + 1;
+        continue;
+      }
+      try {
+        // INTERNAL API: Workspace.createLeafInParent on a sidebar tab group (same use as PopoutLayoutEngine)
+        const parent = tabs as unknown as Parameters<App["workspace"]["createLeafInParent"]>[0];
+        const leaf = this.app.workspace.createLeafInParent(parent, Math.min(insertAt, tabs.children.length));
+        await leaf.setViewState({ type: item.viewType, active: false, state: {} });
+        insertAt = tabs.children.indexOf(leaf) + 1;
+        created++;
+      } catch {
+        // A view whose plugin is not loaded (or fails to open) is skipped; its button still works on click.
+      }
+    }
+
+    // Start each view where the main window's copy of it is (e.g. a Web Viewer's page) instead of blank.
+    await this.seedSidebarViewsFromMainWindow(win, columnEl, items);
+
+    // Inserting a tab selects it (and focuses it); restore what was showing. Callers hand focus back.
+    if (created > 0) {
+      if (shown && typeof tabs.selectTab === "function") tabs.selectTab(shown);
+      this.updateActiveStates(win);
+    }
+    return created;
+  }
+
+  /**
+   * Give each of the column's views a starting state taken from the same view type in the main window's
+   * sidebars, so a new popout's sidebar isn't blank. A popout is a separate work context, so this is a fresh
+   * start rather than a copy: a Web Viewer opens the home page of the site the main window's one is on, not
+   * the page (or app session) it is showing. Views with no main-window counterpart are left alone.
+   */
+  private async seedSidebarViewsFromMainWindow(win: Window, columnEl: HTMLElement, items: ActivityBarItem[]): Promise<void> {
+    // INTERNAL API: Workspace.leftSplit / rightSplit hold the main window's sidebars.
+    const workspace = this.app.workspace as unknown as { leftSplit?: unknown; rightSplit?: unknown };
+    const mainStates = new Map<string, Record<string, unknown>>();
+    this.app.workspace.iterateAllLeaves((leaf: WorkspaceLeaf) => {
+      const root = (leaf as unknown as { getRoot?: () => unknown }).getRoot?.();
+      if (!root || (root !== workspace.leftSplit && root !== workspace.rightSplit)) return;
+      const viewState = leaf.getViewState();
+      const state = viewState?.type ? freshSidebarViewState(viewState.type, viewState.state) : null;
+      if (viewState?.type && state && !mainStates.has(viewState.type)) {
+        mainStates.set(viewState.type, state);
+      }
+    });
+    const startUrl = webPageUrl(this.settings.popoutWebViewerStartUrl);
+    if (startUrl) {
+      const mode = mainStates.get("webviewer")?.mode;
+      mainStates.set("webviewer", typeof mode === "string" ? { url: startUrl, mode } : { url: startUrl });
+    }
+    if (mainStates.size === 0) return;
+
+    for (const item of items) {
+      const state = mainStates.get(item.viewType);
+      if (!state) continue;
+      const leaf = this.engine.findLeafOfTypeInColumn(win, columnEl, item.viewType);
+      if (!leaf) continue;
+      try {
+        await leaf.setViewState({ type: item.viewType, active: false, state: { ...state } });
+      } catch {
+        // Keep the view as created if its state cannot be applied.
+      }
+    }
   }
 
   /**
