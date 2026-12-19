@@ -1740,7 +1740,13 @@ export class PopoutActivityBarManager {
       this.isLastTabInCenter(targetLeaf);
     const app = this.app;
     const getOriginalDetach = (): ((...args: unknown[]) => unknown) | null => this.originalDetach;
+    const isInClosingPopout = (targetLeaf: WorkspaceLeaf): boolean => this.isLeafInClosingPopout(targetLeaf);
     proto.detach = function (this: WorkspaceLeaf, ...args: unknown[]) {
+      // Closing a popout detaches every leaf in it; the last-tab guards must not block (or announce) that.
+      if (isInClosingPopout(this)) {
+        const originalDetach = getOriginalDetach();
+        return originalDetach ? Reflect.apply(originalDetach, this, args) : undefined;
+      }
       if (isLastTabOnSidebar(this)) {
         new Notice(t("activityBar.cannotDeleteLastSidebarTab"));
         return;
@@ -1756,6 +1762,25 @@ export class PopoutActivityBarManager {
       const originalDetach = getOriginalDetach();
       return originalDetach ? Reflect.apply(originalDetach, this, args) : undefined;
     };
+  }
+
+  /**
+   * True while Obsidian is closing the popout that holds this leaf. WorkspaceWindow.close() first detaches the
+   * window from workspace.floatingSplit and then detaches each of its leaves, so a leaf whose container is a
+   * popout window no longer listed in floatingSplit belongs to a window that is going away.
+   */
+  isLeafInClosingPopout(leaf: WorkspaceLeaf): boolean {
+    // INTERNAL API: WorkspaceLeaf.getContainer / Workspace.floatingSplit
+    const container = (leaf as unknown as { getContainer?: () => unknown }).getContainer?.() as
+      | { win?: Window; parent?: unknown }
+      | null
+      | undefined;
+    if (!container || container === (this.app.workspace as unknown as { rootSplit?: unknown }).rootSplit) return false;
+    if (!container.win || !isPopoutWindow(container.win)) return false;
+    const floating = (this.app.workspace as unknown as { floatingSplit?: { children?: unknown[] } }).floatingSplit;
+    const children = floating?.children;
+    if (!Array.isArray(children)) return false;
+    return !children.includes(container);
   }
 
   /**
